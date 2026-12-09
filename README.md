@@ -309,11 +309,22 @@ This project is licensed under the MIT License.
 - Sentence Transformers for embeddings
 - MongoDB for database
 - React and the React ecosystem
+
+  ### Project Objectives
+
+- Help job seekers find suitable job opportunities based on their skills and qualifications.
+- Analyze resumes to identify relevant skills.
+- Improve job recommendations using AI-based semantic matching.
+- Help employers identify suitable candidates.
+
+### Group 4 Contribution
+
+Group 4 collaborates on project research, documentation, software development, testing, and code quality improvement.
 - FastAPI for Python backend
 
 ## 📧 Contact
 
-For questions or support, please contact [your-email@example.com]
+For questions or support, please contact [mekdidagne.96@gmail.com]
 
 ---
 
