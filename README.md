@@ -313,8 +313,19 @@ This project is licensed under the MIT License.
 
 ## 📧 Contact
 
-For questions or support, please contact [your-email@example.com]
+For questions or support, please contact [mekdidagne.96@gmail.com]
 
 ---
+
+### Project Objectives
+
+- Help job seekers find suitable job opportunities based on their skills and qualifications.
+- Analyze resumes to identify relevant skills.
+- Improve job recommendations using AI-based semantic matching.
+- Help employers identify suitable candidates.
+
+### Group 4 Contribution
+
+Group 4 collaborates on project research, documentation, software development, testing, and code quality improvement.
 
 Built with ❤️ using modern web technologies
