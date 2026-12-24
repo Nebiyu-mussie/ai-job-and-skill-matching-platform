@@ -121,26 +121,59 @@ const parseResumeAsync = async (
     // ===== EXPERIENCE =====
     if (parsedData.experience?.length > 0) {
       logger.info(`Processing ${parsedData.experience.length} experience entries`);
+      logger.info(`Raw experience data: ${JSON.stringify(parsedData.experience, null, 2)}`);
       
       const existingExperience = new Set(
         user.experience.map(e => `${e.title.toLowerCase()}_${e.company.toLowerCase()}`)
       );
 
+      // Helper function to safely parse dates
+      const parseDate = (dateStr: string | undefined): Date | undefined => {
+        if (!dateStr) return undefined;
+        
+        // Handle "Present", "Current", "Now", etc.
+        const lowerDate = dateStr.toLowerCase().trim();
+        if (['present', 'current', 'now', 'ongoing'].includes(lowerDate)) {
+          return undefined; // For current positions, endDate should be undefined
+        }
+        
+        const parsed = new Date(dateStr);
+        // Check if date is valid
+        if (isNaN(parsed.getTime())) {
+          logger.warn(`Invalid date string: "${dateStr}", skipping`);
+          return undefined;
+        }
+        return parsed;
+      };
+
       const newExperience = parsedData.experience
         .filter(exp => exp.title && exp.company)
         .filter(exp => !existingExperience.has(`${exp.title.toLowerCase()}_${exp.company.toLowerCase()}`))
-        .map(exp => ({
-          title: exp.title,
-          company: exp.company,
-          location: exp.location || undefined,
-          startDate: exp.startDate ? new Date(exp.startDate) : new Date(),
-          endDate: exp.endDate ? new Date(exp.endDate) : undefined,
-          isCurrent: exp.isCurrent || false,
-          description: exp.description || undefined,
-        }));
+        .map(exp => {
+          const startDate = parseDate(exp.startDate);
+          const endDate = parseDate(exp.endDate);
+          
+          // If no valid start date, use a default (5 years ago)
+          const finalStartDate = startDate || new Date(Date.now() - 5 * 365 * 24 * 60 * 60 * 1000);
+          
+          // Determine if current based on endDate
+          const isCurrent = exp.isCurrent || !exp.endDate || 
+                           ['present', 'current', 'now', 'ongoing'].includes(exp.endDate?.toLowerCase()?.trim() || '');
+          
+          return {
+            title: exp.title,
+            company: exp.company,
+            location: exp.location || undefined,
+            startDate: finalStartDate,
+            endDate: isCurrent ? undefined : endDate,
+            isCurrent: isCurrent,
+            description: exp.description || undefined,
+          };
+        });
 
       if (newExperience.length > 0) {
-        logger.info(`Adding ${newExperience.length} experience entries: ${newExperience.map(e => e.title).join(', ')}`);
+        logger.info(`Adding ${newExperience.length} experience entries: ${newExperience.map(e => `${e.title} at ${e.company}`).join(', ')}`);
+        logger.info(`Experience entries to add: ${JSON.stringify(newExperience, null, 2)}`);
         if (!updateData.$push) updateData.$push = {};
         updateData.$push.experience = { $each: newExperience };
       } else {
@@ -151,26 +184,61 @@ const parseResumeAsync = async (
     // ===== EDUCATION =====
     if (parsedData.education?.length > 0) {
       logger.info(`Processing ${parsedData.education.length} education entries`);
+      logger.info(`Raw education data: ${JSON.stringify(parsedData.education, null, 2)}`);
       
       const existingEducation = new Set(
         user.education.map(e => `${e.degree.toLowerCase()}_${e.institution.toLowerCase()}`)
       );
 
+      // Helper function to safely parse dates
+      const parseEducationDate = (dateStr: string | undefined): Date | undefined => {
+        if (!dateStr) return undefined;
+        
+        // Handle "Expected 2027", "In Progress", etc.
+        const lowerDate = dateStr.toLowerCase().trim();
+        if (lowerDate.includes('expected') || lowerDate.includes('progress') || 
+            lowerDate.includes('present') || lowerDate.includes('current')) {
+          // Extract year if present
+          const yearMatch = dateStr.match(/\d{4}/);
+          if (yearMatch) {
+            return new Date(`${yearMatch[0]}-06-01`); // Use mid-year as default
+          }
+          return undefined;
+        }
+        
+        const parsed = new Date(dateStr);
+        // Check if date is valid
+        if (isNaN(parsed.getTime())) {
+          logger.warn(`Invalid education date string: "${dateStr}", skipping`);
+          return undefined;
+        }
+        return parsed;
+      };
+
       const newEducation = parsedData.education
         .filter(edu => edu.degree && edu.institution)
         .filter(edu => !existingEducation.has(`${edu.degree.toLowerCase()}_${edu.institution.toLowerCase()}`))
-        .map(edu => ({
-          degree: edu.degree,
-          institution: edu.institution,
-          fieldOfStudy: edu.fieldOfStudy || 'Not Specified',
-          startDate: edu.startDate ? new Date(edu.startDate) : new Date(),
-          endDate: edu.endDate ? new Date(edu.endDate) : undefined,
-          grade: edu.grade || undefined,
-          description: undefined,
-        }));
+        .map(edu => {
+          const startDate = parseEducationDate(edu.startDate);
+          const endDate = parseEducationDate(edu.endDate);
+          
+          // If no valid start date, use a default (4 years ago for typical degree)
+          const finalStartDate = startDate || new Date(Date.now() - 4 * 365 * 24 * 60 * 60 * 1000);
+          
+          return {
+            degree: edu.degree,
+            institution: edu.institution,
+            fieldOfStudy: edu.fieldOfStudy || 'Not Specified',
+            startDate: finalStartDate,
+            endDate: endDate,
+            grade: edu.grade || undefined,
+            description: undefined,
+          };
+        });
 
       if (newEducation.length > 0) {
-        logger.info(`Adding ${newEducation.length} education entries: ${newEducation.map(e => e.degree).join(', ')}`);
+        logger.info(`Adding ${newEducation.length} education entries: ${newEducation.map(e => `${e.degree} from ${e.institution}`).join(', ')}`);
+        logger.info(`Education entries to add: ${JSON.stringify(newEducation, null, 2)}`);
         if (!updateData.$push) updateData.$push = {};
         updateData.$push.education = { $each: newEducation };
       } else {
@@ -180,19 +248,33 @@ const parseResumeAsync = async (
 
     // Apply all updates if any exist
     if (Object.keys(updateData).length > 0) {
-      const updatedUser = await User.findByIdAndUpdate(
-        userId,
-        updateData,
-        { new: true }
-      );
-
-      if (updatedUser) {
-        logger.info(
-          `Successfully updated user profile. Skills: ${updatedUser.skills.length}, ` +
-          `Experience: ${updatedUser.experience.length}, Education: ${updatedUser.education.length}`
+      logger.info(`Applying updates to user ${userId}: ${JSON.stringify(Object.keys(updateData))}`);
+      
+      try {
+        const updatedUser = await User.findByIdAndUpdate(
+          userId,
+          updateData,
+          { new: true, runValidators: true }
         );
-      } else {
-        logger.error(`Failed to update user ${userId} with parsed data`);
+
+        if (updatedUser) {
+          logger.info(
+            `Successfully updated user profile. Skills: ${updatedUser.skills.length}, ` +
+            `Experience: ${updatedUser.experience.length}, Education: ${updatedUser.education.length}`
+          );
+        } else {
+          logger.error(`Failed to update user ${userId} with parsed data - user not found`);
+        }
+      } catch (updateError: any) {
+        logger.error(`Error updating user ${userId}:`, updateError);
+        logger.error(`Update data that failed: ${JSON.stringify(updateData, null, 2)}`);
+        
+        // Try to log the specific validation errors
+        if (updateError.name === 'ValidationError') {
+          Object.keys(updateError.errors).forEach((key) => {
+            logger.error(`Validation error on ${key}: ${updateError.errors[key].message}`);
+          });
+        }
       }
     } else {
       logger.info('No new data to add from resume parsing');
