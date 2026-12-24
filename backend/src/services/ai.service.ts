@@ -650,28 +650,198 @@ Return ONLY a valid JSON array with this exact structure:
 }
 
 /**
+ * Curated course mapping for common tech skills
+ */
+const CURATED_COURSES: Record<string, CourseRecommendation[]> = {
+  'Docker': [
+    {
+      title: 'Docker for Beginners',
+      platform: 'freeCodeCamp',
+      url: 'https://www.youtube.com/watch?v=fqMOX6JJhGo',
+      description: 'Complete Docker tutorial covering containers, images, volumes, and Docker Compose.',
+      duration: '3 hours',
+      level: 'beginner',
+    },
+  ],
+  'GraphQL': [
+    {
+      title: 'GraphQL with React: The Complete Developers Guide',
+      platform: 'Udemy',
+      url: 'https://www.udemy.com/course/graphql-with-react-course/',
+      description: 'Build scalable APIs with GraphQL, Apollo Client, and React.',
+      duration: '13 hours',
+      level: 'intermediate',
+    },
+  ],
+  'TypeScript': [
+    {
+      title: 'Understanding TypeScript',
+      platform: 'Udemy',
+      url: 'https://www.udemy.com/course/understanding-typescript/',
+      description: 'Master TypeScript fundamentals, advanced types, decorators, and more.',
+      duration: '15 hours',
+      level: 'beginner',
+    },
+  ],
+  'React': [
+    {
+      title: 'React - The Complete Guide 2024',
+      platform: 'Udemy',
+      url: 'https://www.udemy.com/course/react-the-complete-guide-incl-redux/',
+      description: 'Master React with Hooks, Context, Redux, React Router, and Next.js.',
+      duration: '48 hours',
+      level: 'intermediate',
+    },
+  ],
+  'Node.js': [
+    {
+      title: 'The Complete Node.js Developer Course',
+      platform: 'Udemy',
+      url: 'https://www.udemy.com/course/the-complete-nodejs-developer-course-2/',
+      description: 'Learn Node.js by building real-world applications with Express, MongoDB, REST APIs.',
+      duration: '35 hours',
+      level: 'intermediate',
+    },
+  ],
+  'MongoDB': [
+    {
+      title: 'MongoDB - The Complete Developer\'s Guide',
+      platform: 'Udemy',
+      url: 'https://www.udemy.com/course/mongodb-the-complete-developers-guide/',
+      description: 'Master MongoDB from basics to advanced aggregation, sharding, and replication.',
+      duration: '17 hours',
+      level: 'intermediate',
+    },
+  ],
+  'AWS': [
+    {
+      title: 'AWS Certified Developer Associate',
+      platform: 'Coursera',
+      url: 'https://www.coursera.org/learn/aws-certified-developer-associate',
+      description: 'Prepare for AWS certification and learn core AWS services for developers.',
+      duration: '4 weeks',
+      level: 'intermediate',
+    },
+  ],
+  'Python': [
+    {
+      title: 'Complete Python Bootcamp',
+      platform: 'Udemy',
+      url: 'https://www.udemy.com/course/complete-python-bootcamp/',
+      description: 'Go from beginner to advanced Python developer with hands-on projects.',
+      duration: '22 hours',
+      level: 'beginner',
+    },
+  ],
+  'JavaScript': [
+    {
+      title: 'JavaScript Algorithms and Data Structures',
+      platform: 'freeCodeCamp',
+      url: 'https://www.freecodecamp.org/learn/javascript-algorithms-and-data-structures/',
+      description: 'Free comprehensive JavaScript course with interactive challenges.',
+      duration: '300 hours',
+      level: 'beginner',
+    },
+  ],
+  'Kubernetes': [
+    {
+      title: 'Kubernetes for Developers',
+      platform: 'Udemy',
+      url: 'https://www.udemy.com/course/kubernetes-for-developers/',
+      description: 'Learn Kubernetes architecture, deployments, services, and production patterns.',
+      duration: '12 hours',
+      level: 'advanced',
+    },
+  ],
+  'Next.js': [
+    {
+      title: 'Next.js & React - The Complete Guide',
+      platform: 'Udemy',
+      url: 'https://www.udemy.com/course/nextjs-react-the-complete-guide/',
+      description: 'Build production-ready apps with Next.js, React Server Components, and App Router.',
+      duration: '20 hours',
+      level: 'intermediate',
+    },
+  ],
+  'Redux': [
+    {
+      title: 'Modern React with Redux',
+      platform: 'Udemy',
+      url: 'https://www.udemy.com/course/react-redux/',
+      description: 'Master Redux state management, Redux Toolkit, and async logic with Redux Thunk.',
+      duration: '25 hours',
+      level: 'intermediate',
+    },
+  ],
+  'PostgreSQL': [
+    {
+      title: 'The Complete SQL Bootcamp',
+      platform: 'Udemy',
+      url: 'https://www.udemy.com/course/the-complete-sql-bootcamp/',
+      description: 'Master SQL and PostgreSQL with real-world database projects.',
+      duration: '9 hours',
+      level: 'beginner',
+    },
+  ],
+  'Git': [
+    {
+      title: 'Git & GitHub - The Practical Guide',
+      platform: 'Udemy',
+      url: 'https://www.udemy.com/course/git-github-practical-guide/',
+      description: 'Learn Git version control, branching, merging, and collaborative workflows.',
+      duration: '7 hours',
+      level: 'beginner',
+    },
+  ],
+  'REST API': [
+    {
+      title: 'REST APIs with Node.js and Express',
+      platform: 'Udemy',
+      url: 'https://www.udemy.com/course/nodejs-api-tutorial/',
+      description: 'Build secure, scalable REST APIs with authentication and best practices.',
+      duration: '10 hours',
+      level: 'intermediate',
+    },
+  ],
+};
+
+/**
  * Generate fallback course recommendations when AI service is unavailable
  */
 function generateFallbackCourseRecommendations(missingSkills: string[]): CourseRecommendation[] {
-  const platformMap: Record<string, string> = {
-    'JavaScript': 'https://www.freecodecamp.org/learn/javascript-algorithms-and-data-structures/',
-    'Python': 'https://www.coursera.org/specializations/python',
-    'React': 'https://react.dev/learn',
-    'Node.js': 'https://nodejs.org/en/learn/getting-started/introduction-to-nodejs',
-    'TypeScript': 'https://www.typescriptlang.org/docs/',
-    'Java': 'https://www.coursera.org/specializations/java-programming',
-    'AWS': 'https://aws.amazon.com/training/',
-    'Docker': 'https://docs.docker.com/get-started/',
-    'Kubernetes': 'https://kubernetes.io/docs/tutorials/',
-    'SQL': 'https://www.khanacademy.org/computing/computer-programming/sql',
-  };
-
-  return missingSkills.slice(0, 8).map((skill) => ({
-    title: `Learn ${skill}`,
-    platform: 'Multiple Platforms',
-    url: platformMap[skill] || `https://www.coursera.org/search?query=${encodeURIComponent(skill)}`,
-    description: `Comprehensive course to master ${skill} from beginner to advanced level. Build real-world projects and gain practical experience.`,
-    duration: '4-8 weeks',
-    level: 'intermediate' as const,
-  }));
+  const recommendations: CourseRecommendation[] = [];
+  
+  // Try to match skills with curated courses first
+  for (const skill of missingSkills) {
+    const normalizedSkill = skill.trim();
+    
+    // Exact match
+    if (CURATED_COURSES[normalizedSkill]) {
+      recommendations.push(CURATED_COURSES[normalizedSkill][0]);
+      continue;
+    }
+    
+    // Partial match (case-insensitive)
+    const matchingKey = Object.keys(CURATED_COURSES).find(key => 
+      key.toLowerCase() === normalizedSkill.toLowerCase() ||
+      normalizedSkill.toLowerCase().includes(key.toLowerCase()) ||
+      key.toLowerCase().includes(normalizedSkill.toLowerCase())
+    );
+    
+    if (matchingKey) {
+      recommendations.push(CURATED_COURSES[matchingKey][0]);
+    } else {
+      // Generic fallback
+      recommendations.push({
+        title: `Master ${normalizedSkill}`,
+        platform: 'Coursera',
+        url: `https://www.coursera.org/search?query=${encodeURIComponent(normalizedSkill)}`,
+        description: `Learn ${normalizedSkill} through hands-on projects and expert instruction.`,
+        duration: '4-6 weeks',
+        level: 'intermediate',
+      });
+    }
+  }
+  
+  return recommendations.slice(0, 8);
 }

@@ -1,6 +1,9 @@
 import { motion } from 'framer-motion';
-import { CheckCircle2, AlertCircle, BookOpen, ExternalLink, TrendingUp, Award } from 'lucide-react';
+import { CheckCircle2, AlertCircle, BookOpen, ExternalLink, TrendingUp, Award, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useQuery } from '@tanstack/react-query';
+import api from '@/lib/api';
+import { useState } from 'react';
 
 interface SkillGapRecommendation {
   type: 'course' | 'certification' | 'project' | 'book';
@@ -27,6 +30,15 @@ interface MatchDetails {
   missingSkills: string[];
 }
 
+interface CourseRecommendation {
+  title: string;
+  platform: string;
+  url: string;
+  description: string;
+  duration: string;
+  level: 'beginner' | 'intermediate' | 'advanced';
+}
+
 interface SkillAnalysisProps {
   matchScore: number;
   matchDetails: MatchDetails;
@@ -35,6 +47,22 @@ interface SkillAnalysisProps {
 
 export default function SkillAnalysis({ matchScore, matchDetails, skillGapAnalysis }: SkillAnalysisProps) {
   const { matchedSkills = [], missingSkills = [] } = matchDetails || {};
+  const [showCourses, setShowCourses] = useState(false);
+
+  // Fetch job-specific course recommendations for missing skills
+  const { data: coursesData, isLoading: coursesLoading } = useQuery({
+    queryKey: ['job-courses', missingSkills],
+    queryFn: async () => {
+      if (missingSkills.length === 0) return { courses: [] };
+      const response = await api.post('/recommendations/courses/for-skills', {
+        missingSkills,
+      });
+      return response.data.data;
+    },
+    enabled: showCourses && missingSkills.length > 0,
+  });
+
+  const courses: CourseRecommendation[] = coursesData?.courses || [];
 
   const getMatchLevel = (score: number) => {
     if (score >= 80) return { label: 'Excellent Match', color: 'text-emerald-600 dark:text-emerald-400', bg: 'bg-emerald-100 dark:bg-emerald-900/30' };
@@ -132,6 +160,73 @@ export default function SkillAnalysis({ matchScore, matchDetails, skillGapAnalys
               </span>
             ))}
           </div>
+
+          {/* Show Courses Button */}
+          {!showCourses && (
+            <button
+              onClick={() => setShowCourses(true)}
+              className="mt-4 w-full btn-secondary py-2.5 flex items-center justify-center gap-2 text-sm"
+            >
+              <BookOpen className="w-4 h-4" />
+              View Recommended Courses
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Job-Specific Course Recommendations */}
+      {showCourses && missingSkills.length > 0 && (
+        <div className="border-t border-border pt-6 mt-6">
+          <div className="flex items-center gap-2 mb-4">
+            <BookOpen className="w-5 h-5 text-primary" />
+            <h4 className="font-semibold text-foreground">Recommended Courses for This Job</h4>
+          </div>
+
+          {coursesLoading ? (
+            <div className="flex items-center justify-center py-8">
+              <Loader2 className="w-6 h-6 animate-spin text-primary" />
+            </div>
+          ) : courses.length > 0 ? (
+            <div className="grid gap-4">
+              {courses.map((course, index) => (
+                <div
+                  key={index}
+                  className="p-4 rounded-lg bg-gradient-to-br from-brand-50 to-brand-100/50 dark:from-brand-950/30 dark:to-brand-900/20 border border-brand-200 dark:border-brand-800"
+                >
+                  <div className="flex items-start gap-3">
+                    <div className="w-10 h-10 rounded-full bg-brand-100 dark:bg-brand-900/30 flex items-center justify-center flex-shrink-0">
+                      <BookOpen className="w-5 h-5 text-brand-600 dark:text-brand-400" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <h5 className="font-semibold text-foreground text-sm mb-1">{course.title}</h5>
+                      <p className="text-xs text-muted-foreground mb-2 line-clamp-2">{course.description}</p>
+                      <div className="flex flex-wrap items-center gap-2 mb-2">
+                        <span className="text-xs text-primary font-medium">{course.platform}</span>
+                        <span className="text-xs text-muted-foreground">•</span>
+                        <span className="text-xs text-muted-foreground">{course.duration}</span>
+                        <span className="text-xs text-muted-foreground">•</span>
+                        <span className="text-xs text-brand-600 dark:text-brand-400 font-medium capitalize">
+                          {course.level}
+                        </span>
+                      </div>
+                      <a
+                        href={course.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-xs text-primary hover:underline flex items-center gap-1 font-medium"
+                      >
+                        View Course <ExternalLink className="w-3 h-3" />
+                      </a>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground text-center py-4">
+              No course recommendations available at the moment.
+            </p>
+          )}
         </div>
       )}
 

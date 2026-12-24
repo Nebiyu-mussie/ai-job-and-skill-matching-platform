@@ -32,13 +32,14 @@ export default function RecommendationsPage() {
   const aiRecommendations = coursesData?.aiRecommendations || [];
   const dbCourses = coursesData?.courses || [];
   const targetSkills = coursesData?.targetSkills || [];
+  const matchedJobsCount = coursesData?.matchedJobsCount || 0;
 
   return (
     <div className="space-y-8">
       <div>
         <h1 className="text-3xl font-bold mb-2">Personalized Recommendations</h1>
         <p className="text-muted-foreground">
-          Based on your profile, skills, and interests
+          Based on your high-match jobs {matchedJobsCount > 0 && `(${matchedJobsCount} jobs analyzed)`} and career goals
         </p>
       </div>
 
@@ -78,7 +79,7 @@ export default function RecommendationsPage() {
           </div>
           {targetSkills.length > 0 && (
             <p className="text-sm text-muted-foreground mb-4">
-              Based on your skill gaps: <span className="font-medium">{targetSkills.slice(0, 5).join(', ')}</span>
+              Curated courses to bridge your skill gaps in: <span className="font-medium">{targetSkills.slice(0, 5).join(', ')}</span>
               {targetSkills.length > 5 && ` and ${targetSkills.length - 5} more`}
             </p>
           )}
@@ -93,11 +94,11 @@ export default function RecommendationsPage() {
               {aiRecommendations.map((course: any, idx: number) => (
                 <div 
                   key={idx} 
-                  className="border rounded-lg p-5 hover:shadow-lg transition bg-gradient-to-br from-primary/5 to-transparent"
+                  className="border rounded-lg p-5 hover:shadow-lg transition bg-gradient-to-br from-primary/5 to-transparent group"
                 >
                   <div className="flex items-start justify-between mb-3">
                     <div className="flex-1">
-                      <h3 className="font-semibold text-lg mb-1 line-clamp-2">{course.title}</h3>
+                      <h3 className="font-semibold text-lg mb-1 line-clamp-2 group-hover:text-primary transition">{course.title}</h3>
                       <p className="text-sm text-primary font-medium">{course.platform}</p>
                     </div>
                     <Sparkles className="h-5 w-5 text-primary flex-shrink-0 ml-2" />
@@ -106,7 +107,7 @@ export default function RecommendationsPage() {
                   <p className="text-sm text-muted-foreground mb-3 line-clamp-3">{course.description}</p>
                   
                   <div className="flex items-center gap-2 mb-3">
-                    <span className="text-xs bg-secondary px-2 py-1 rounded capitalize">
+                    <span className="text-xs bg-secondary px-2 py-1 rounded capitalize font-medium">
                       {course.level}
                     </span>
                     <span className="text-xs text-muted-foreground">

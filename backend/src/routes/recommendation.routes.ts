@@ -53,16 +53,37 @@ router.get('/jobs', authenticate, authorize('jobseeker'), async (req: any, res, 
   } catch (error) { next(error); }
 });
 
-// Get AI-powered course recommendations based on missing skills
+// Get AI-powered course recommendations based on missing skills from high-match/applied/saved jobs
 router.get('/courses', authenticate, authorize('jobseeker'), async (req: any, res, next) => {
   try {
     const user = req.user;
     const userSkills = user.skills?.map((s: any) => s.name) || [];
 
-    // Find top match results to identify missing skills
-    const topMatches = await MatchResult.find({ user: user._id })
+    // Get jobs the user applied to or bookmarked
+    const appliedJobs = await Application.find({ applicant: user._id })
+      .distinct('job');
+    
+    // Import Bookmark model dynamically to avoid circular dependency
+    const { Bookmark } = require('../models/Bookmark.model');
+    const bookmarkedJobs = await Bookmark.find({ 
+      user: user._id, 
+      resourceType: 'job' 
+    }).distinct('resource');
+    
+    const relevantJobIds = [...appliedJobs, ...bookmarkedJobs];
+
+    // Find match results for:
+    // 1. High-match jobs (>= 50% match score)
+    // 2. Jobs user applied to or saved
+    const topMatches = await MatchResult.find({
+      user: user._id,
+      $or: [
+        { overallScore: { $gte: 50 } },
+        { job: { $in: relevantJobIds } }
+      ]
+    })
       .sort({ overallScore: -1 })
-      .limit(10)
+      .limit(15)
       .lean();
 
     const missingSkillsSet = new Set<string>();
@@ -93,7 +114,8 @@ router.get('/courses', authenticate, authorize('jobseeker'), async (req: any, re
     ApiResponse.success(res, { 
       aiRecommendations,
       courses: dbCourses, 
-      targetSkills: missingSkills 
+      targetSkills: missingSkills,
+      matchedJobsCount: topMatches.length
     });
   } catch (error) { next(error); }
 });
@@ -134,6 +156,30 @@ router.get('/career-paths', authenticate, authorize('jobseeker'), async (_req: a
 
     ApiResponse.success(res, { careerPaths });
   } catch (error) { next(error); }
+});
+
+// Get course recommendations for specific missing skills (used on job detail page)
+router.post('/courses/for-skills', authenticate, authorize('jobseeker'), async (req: any, res, next): Promise<void> => {
+  try {
+    const { missingSkills = [] } = req.body;
+    const user = req.user;
+    const userSkills = user.skills?.map((s: any) => s.name) || [];
+
+    if (!Array.isArray(missingSkills) || missingSkills.length === 0) {
+      ApiResponse.success(res, { courses: [] });
+      return;
+    }
+
+    // Generate course recommendations for the specific missing skills
+    const courses = await generateCourseRecommendations(
+      missingSkills.slice(0, 8),
+      userSkills
+    );
+
+    ApiResponse.success(res, { courses });
+  } catch (error) { 
+    next(error); 
+  }
 });
 
 export default router;
