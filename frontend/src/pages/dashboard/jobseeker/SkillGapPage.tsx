@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { useQuery } from '@tanstack/react-query';
-import { TrendingUp, Search, BookOpen, Award, ArrowRight } from 'lucide-react';
+import { TrendingUp, BookOpen, Award, ArrowRight, ExternalLink, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
 import api from '@/lib/api';
 import { useAuthStore } from '@/store/authStore';
+import { Link } from 'react-router-dom';
 
 export default function SkillGapPage() {
   const { user } = useAuthStore();
   const [selectedJobId, setSelectedJobId] = useState('');
-  const [jobSearch, setJobSearch] = useState('');
 
   const { data: matchData } = useQuery({
     queryKey: ['my-matches-for-gap'],
@@ -27,8 +27,27 @@ export default function SkillGapPage() {
     enabled: !!selectedJobId,
   });
 
+  // Fetch curated courses for missing skills
+  const missingSkills = Array.isArray(gapData?.missingSkills) ? gapData.missingSkills : [];
+  
+  const { data: coursesData, isLoading: coursesLoading } = useQuery({
+    queryKey: ['skill-gap-courses', selectedJobId, missingSkills],
+    queryFn: async () => {
+      if (missingSkills.length === 0) return { courses: [] };
+      const response = await api.post('/recommendations/courses/for-skills', {
+        missingSkills,
+      });
+      return response.data.data;
+    },
+    enabled: !!selectedJobId && missingSkills.length > 0,
+  });
+
   const matches = matchData || [];
   const userSkills = user?.skills?.map((s) => s.name) || [];
+  const courses = Array.isArray(coursesData?.courses) ? coursesData.courses : [];
+  
+  // Find selected job details for the "View Job Details" link
+  const selectedJob = matches.find((m: any) => m.job?._id === selectedJobId);
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
@@ -39,7 +58,17 @@ export default function SkillGapPage() {
 
       {/* Job selector */}
       <div className="card p-5">
-        <h2 className="font-semibold text-foreground mb-3">Select a Job to Analyze</h2>
+        <div className="flex items-center justify-between mb-3">
+          <h2 className="font-semibold text-foreground">Select a Job to Analyze</h2>
+          {selectedJobId && selectedJob && (
+            <Link 
+              to={`/jobs/${selectedJobId}`}
+              className="text-sm text-primary hover:underline flex items-center gap-1 font-medium"
+            >
+              View Job Details <ArrowRight className="h-4 w-4" />
+            </Link>
+          )}
+        </div>
         <select
           value={selectedJobId}
           onChange={(e) => setSelectedJobId(e.target.value)}
@@ -97,6 +126,114 @@ export default function SkillGapPage() {
                   <p className="text-sm text-muted-foreground mt-1">Required Skills</p>
                 </div>
               </div>
+
+              {/* Matched Skills Display */}
+              {Array.isArray(gapData.matchedSkills) && gapData.matchedSkills.length > 0 && (
+                <div className="card p-5">
+                  <div className="flex items-center gap-2 mb-3">
+                    <CheckCircle2 className="h-5 w-5 text-emerald-500" />
+                    <h2 className="font-semibold text-foreground">Skills You Have ({gapData.matchedSkills.length})</h2>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {gapData.matchedSkills.map((skill: string, idx: number) => (
+                      <span
+                        key={`matched-${idx}`}
+                        className="px-3 py-1.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300 text-sm font-medium flex items-center gap-1.5"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        {skill}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Missing Skills Display */}
+              {missingSkills.length > 0 && (
+                <div className="card p-5">
+                  <div className="flex items-center gap-2 mb-3">
+                    <AlertCircle className="h-5 w-5 text-amber-500" />
+                    <h2 className="font-semibold text-foreground">Skills to Develop ({missingSkills.length})</h2>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {missingSkills.map((skill: string, idx: number) => (
+                      <span
+                        key={`missing-${idx}`}
+                        className="px-3 py-1.5 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300 text-sm font-medium flex items-center gap-1.5"
+                      >
+                        <AlertCircle className="w-3.5 h-3.5" />
+                        {skill}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Curated Course Recommendations */}
+              {missingSkills.length > 0 && (
+                <div className="card p-6">
+                  <div className="flex items-center gap-2 mb-4">
+                    <BookOpen className="w-5 h-5 text-primary" />
+                    <h2 className="font-bold text-foreground">Recommended Courses for This Job</h2>
+                  </div>
+
+                  {coursesLoading ? (
+                    <div className="flex items-center justify-center py-8">
+                      <Loader2 className="w-6 h-6 animate-spin text-primary" />
+                    </div>
+                  ) : courses.length > 0 ? (
+                    <div className="grid gap-4">
+                      {courses.map((course: any, index: number) => (
+                        <div
+                          key={`course-${index}`}
+                          className="p-4 rounded-lg bg-gradient-to-br from-brand-50 to-brand-100/50 dark:from-brand-950/30 dark:to-brand-900/20 border border-brand-200 dark:border-brand-800"
+                        >
+                          <div className="flex items-start gap-3">
+                            <div className="w-10 h-10 rounded-full bg-brand-100 dark:bg-brand-900/30 flex items-center justify-center flex-shrink-0">
+                              <BookOpen className="w-5 h-5 text-brand-600 dark:text-brand-400" />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <h5 className="font-semibold text-foreground text-sm mb-1">{course?.title || 'Course'}</h5>
+                              <p className="text-xs text-muted-foreground mb-2 line-clamp-2">{course?.description || ''}</p>
+                              <div className="flex flex-wrap items-center gap-2 mb-2">
+                                <span className="text-xs text-primary font-medium">{course?.platform || 'Online'}</span>
+                                {course?.duration && (
+                                  <>
+                                    <span className="text-xs text-muted-foreground">•</span>
+                                    <span className="text-xs text-muted-foreground">{course.duration}</span>
+                                  </>
+                                )}
+                                {course?.level && (
+                                  <>
+                                    <span className="text-xs text-muted-foreground">•</span>
+                                    <span className="text-xs text-brand-600 dark:text-brand-400 font-medium capitalize">
+                                      {course.level}
+                                    </span>
+                                  </>
+                                )}
+                              </div>
+                              {course?.url && (
+                                <a
+                                  href={course.url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-xs text-primary hover:underline flex items-center gap-1 font-medium"
+                                >
+                                  View Course <ExternalLink className="w-3 h-3" />
+                                </a>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted-foreground text-center py-4">
+                      No course recommendations available at the moment.
+                    </p>
+                  )}
+                </div>
+              )}
 
               {/* Missing skills with recommendations */}
               {gapData.recommendations?.length > 0 && (
