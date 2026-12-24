@@ -493,6 +493,8 @@ class ResumeParserService {
     while (i < lines.length) {
       const line = lines[i];
       
+      logger.info(`[Experience Parse] Line ${i}: "${line.substring(0, 80)}${line.length > 80 ? '...' : ''}"`);
+      
       // Skip patterns that are NOT job entries
       const skipPatterns = [
         /^relevant\s+coursework/i,
@@ -505,6 +507,7 @@ class ResumeParserService {
       ];
       
       if (skipPatterns.some(pattern => pattern.test(line))) {
+        logger.info(`[Experience Parse] Line ${i}: SKIP - matches skip pattern`);
         i++;
         continue;
       }
@@ -518,37 +521,101 @@ class ResumeParserService {
       );
       
       if (isDescription) {
+        logger.info(`[Experience Parse] Line ${i}: SKIP - looks like description (length=${line.length}, ends=${line.slice(-1)})`);
         i++;
         continue;
       }
       
-      // Identify potential job title line
-      const hasDate = /(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s*\d{4}/i.test(line);
-      const hasPipe = line.includes('|');
-      const hasDash = /[–—]/.test(line);
+      // Process as potential job title + date line (may have en-dash in date, not separator)
+      let titleCandidate = line;
       
-      // Job title is usually a clean line without separators
-      if (!hasPipe && !hasDash && line.split(' ').length >= 2) {
-        let titleCandidate = line;
+      // Check if date range is glued to the end of the title BEFORE stripping it
+      // Handle both regular dash (-) and en-dash (–)
+      const dateOnSameLineMatch = titleCandidate.match(
+        /(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s*\d{4}\s*[-–—to]+\s*(?:(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s*\d{4}|present|current)/i
+      );
+      
+      let company: string | undefined;
+      let location: string | undefined;
+      let startDate: string | undefined;
+      let endDate: string | undefined;
+      let isCurrent = false;
+      let hasCompanyOrDate = false;
+      
+      // If date range found on same line, extract it and set flag
+      if (dateOnSameLineMatch) {
+        logger.info(`[Experience Parse] Line ${i}: Found date on same line: "${dateOnSameLineMatch[0]}"`);
+        hasCompanyOrDate = true;
+        const yearMatch = dateOnSameLineMatch[0].match(/\d{4}/g);
+        startDate = dateOnSameLineMatch[1] + (yearMatch && yearMatch[0] ? ' ' + yearMatch[0] : '');
+        const endPart = dateOnSameLineMatch[0].split(/[-–—]|to/i)[1]?.trim();
         
-        // Check if date range is glued to the end of the title BEFORE stripping it
-        const dateOnSameLineMatch = titleCandidate.match(
-          /(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s*\d{4}\s*[-–to]+\s*(?:(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s*\d{4}|present|current)/i
+        if (endPart && /present|current/i.test(endPart)) {
+          endDate = 'Present';
+          isCurrent = true;
+        } else {
+          const endMatch = endPart?.match(/(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s*\d{4}/i);
+          if (endMatch) {
+            endDate = endMatch[0];
+          }
+        }
+      }
+      
+      // Remove trailing dates glued to title (handle both regular dash and en-dash)
+      // Remove "Jan 2024" or "Jan2024" or "January 2024"
+      titleCandidate = titleCandidate.replace(
+        /(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s*\d{4}.*$/i,
+        ''
+      ).trim();
+      
+      if (titleCandidate.length < 5) {
+        logger.info(`[Experience Parse] Line ${i}: SKIP - titleCandidate too short after cleanup: "${titleCandidate}"`);
+        i++;
+        continue;
+      }
+      
+      // Check next line for company/location (Company | Location or Company – Location)
+      if (i + 1 < lines.length) {
+        const nextLine = lines[i + 1];
+        
+        if (nextLine.includes('|')) {
+          const parts = nextLine.split('|');
+          company = parts[0].trim();
+          location = parts.length > 1 ? parts[1].trim() : undefined;
+          hasCompanyOrDate = true;
+          logger.info(`[Experience Parse] Line ${i + 1}: Found company/location via pipe: "${company}" | "${location}"`);
+          i++; // Consume company line
+        } else if (/[–—]/.test(nextLine) && !/(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/i.test(nextLine)) {
+          // Has en-dash/em-dash but NOT a date (avoid splitting date ranges)
+          const parts = nextLine.split(/[–—]/);
+          company = parts[0].trim();
+          location = parts.length > 1 ? parts[1].trim() : undefined;
+          hasCompanyOrDate = true;
+          logger.info(`[Experience Parse] Line ${i + 1}: Found company/location via dash: "${company}" – "${location}"`);
+          i++; // Consume company line
+        } else if (!/(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|20\d{2})/i.test(nextLine)) {
+          // Next line doesn't look like a date, might be company (if short and not a description)
+          if (nextLine.length <= 60 && !nextLine.endsWith('.')) {
+            company = nextLine.trim();
+            hasCompanyOrDate = true;
+            logger.info(`[Experience Parse] Line ${i + 1}: Found company (plain): "${company}"`);
+            i++; // Consume company line
+          }
+        }
+      }
+      
+      // Check next line for dates (if not already extracted from title line)
+      if (!startDate && i + 1 < lines.length) {
+        const dateLine = lines[i + 1];
+        const dateMatch = dateLine.match(
+          /(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s*\d{4}\s*[-–—to]+\s*(?:(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s*\d{4}|present|current)/i
         );
         
-        let company: string | undefined;
-        let location: string | undefined;
-        let startDate: string | undefined;
-        let endDate: string | undefined;
-        let isCurrent = false;
-        let hasCompanyOrDate = false;
-        
-        // If date range found on same line, extract it and set flag
-        if (dateOnSameLineMatch) {
+        if (dateMatch) {
           hasCompanyOrDate = true;
-          const yearMatch = dateOnSameLineMatch[0].match(/\d{4}/);
-          startDate = dateOnSameLineMatch[1] + (yearMatch ? ' ' + yearMatch[0] : '');
-          const endPart = dateOnSameLineMatch[0].split(/-|–|to/i)[1]?.trim();
+          const yearMatch = dateMatch[0].match(/\d{4}/g);
+          startDate = dateMatch[1] + (yearMatch && yearMatch[0] ? ' ' + yearMatch[0] : '');
+          const endPart = dateMatch[0].split(/[-–—]|to/i)[1]?.trim();
           
           if (endPart && /present|current/i.test(endPart)) {
             endDate = 'Present';
@@ -559,93 +626,28 @@ class ResumeParserService {
               endDate = endMatch[0];
             }
           }
+          logger.info(`[Experience Parse] Line ${i + 1}: Found date on separate line: "${dateMatch[0]}"`);
+          i++; // Consume date line
         }
-        
-        // Remove trailing dates glued to title (e.g., "DeveloperJan 2020")
-        titleCandidate = titleCandidate.replace(
-          /(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s*\d{4}$/i,
-          ''
-        ).trim();
-        titleCandidate = titleCandidate.replace(
-          /\d{4}\s*[-–to]+\s*(?:\d{4}|present|current)/i,
-          ''
-        ).trim();
-        
-        if (titleCandidate.length < 5) {
-          i++;
-          continue;
-        }
-        
-        // Check next line for company/location (Company | Location or Company – Location)
-        if (i + 1 < lines.length) {
-          const nextLine = lines[i + 1];
-          
-          if (nextLine.includes('|')) {
-            const parts = nextLine.split('|');
-            company = parts[0].trim();
-            location = parts.length > 1 ? parts[1].trim() : undefined;
-            hasCompanyOrDate = true;
-            i++; // Consume company line
-          } else if (/[–—]/.test(nextLine)) {
-            const parts = nextLine.split(/[–—]/);
-            company = parts[0].trim();
-            location = parts.length > 1 ? parts[1].trim() : undefined;
-            hasCompanyOrDate = true;
-            i++; // Consume company line
-          } else if (!/(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|20\d{2})/i.test(nextLine)) {
-            // Next line doesn't look like a date, might be company (if short and not a description)
-            if (nextLine.length <= 60 && !nextLine.endsWith('.')) {
-              company = nextLine.trim();
-              hasCompanyOrDate = true;
-              i++; // Consume company line
-            }
-          }
-        }
-        
-        // Check next line for dates
-        if (i + 1 < lines.length) {
-          const dateLine = lines[i + 1];
-          const dateMatch = dateLine.match(
-            /(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s*\d{4}\s*[-–to]+\s*(?:(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s*\d{4}|present|current)/i
-          );
-          
-          if (dateMatch) {
-            hasCompanyOrDate = true;
-            const yearMatch = dateMatch[0].match(/\d{4}/);
-            startDate = dateMatch[1] + (yearMatch ? ' ' + yearMatch[0] : '');
-            const endPart = dateMatch[0].split(/-|–|to/i)[1]?.trim();
-            
-            if (endPart && /present|current/i.test(endPart)) {
-              endDate = 'Present';
-              isCurrent = true;
-            } else {
-              const endMatch = endPart?.match(/(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s*\d{4}/i);
-              if (endMatch) {
-                endDate = endMatch[0];
-              }
-            }
-            i++; // Consume date line
-          }
-        }
-        
-        // Debug logging before the hasCompanyOrDate check
-        logger.info(`[Experience Debug] titleCandidate: "${titleCandidate}", company: "${company || 'N/A'}", startDate: "${startDate || 'N/A'}", hasCompanyOrDate: ${hasCompanyOrDate}`);
-        
-        // Only add if we have a valid title AND either company or date
-        if (titleCandidate && titleCandidate.length > 2 && hasCompanyOrDate) {
-          experiences.push({
-            title: titleCandidate.substring(0, 100),
-            company: company?.substring(0, 100) || '',
-            location: location?.substring(0, 100),
-            startDate,
-            endDate,
-            isCurrent,
-            description: '',
-          });
-          logger.info(`[Experience Debug] ✅ Added entry: "${titleCandidate}" at "${company || 'Unknown'}"`);
-        } else {
-          logger.warn(`[Experience Debug] ❌ Skipped entry: titleCandidate="${titleCandidate}", hasCompanyOrDate=${hasCompanyOrDate}`);
-        }
+      }
+      
+      // Debug logging before the hasCompanyOrDate check
+      logger.info(`[Experience Debug] titleCandidate: "${titleCandidate}", company: "${company || 'N/A'}", startDate: "${startDate || 'N/A'}", hasCompanyOrDate: ${hasCompanyOrDate}`);
+      
+      // Only add if we have a valid title AND either company or date
+      if (titleCandidate && titleCandidate.length > 2 && hasCompanyOrDate) {
+        experiences.push({
+          title: titleCandidate.substring(0, 100),
+          company: company?.substring(0, 100) || 'Unknown',
+          location: location?.substring(0, 100),
+          startDate,
+          endDate,
+          isCurrent,
+          description: '',
+        });
+        logger.info(`[Experience Debug] ✅ Added entry: "${titleCandidate}" at "${company || 'Unknown'}"`);
+      } else {
+        logger.warn(`[Experience Debug] ❌ Skipped entry: titleCandidate="${titleCandidate}", hasCompanyOrDate=${hasCompanyOrDate}`);
       }
       
       i++;
@@ -661,28 +663,28 @@ class ResumeParserService {
   private extractEducation(text: string, lines: string[]): any[] {
     const education: any[] = [];
     
-    // Find education section with flexible, case-insensitive matching
-    // Restore \n after section header to properly consume the header line
-    const eduMatch = text.match(
-      /(?:^|\n)\s*(?:ACADEMIC\s+)?EDUCATION\b[^\n]*\n(.*?)(?=\n\s*(?:EXPERIENCE|SKILLS|PROJECTS|CERTIFICATIONS|LANGUAGES|$))/is
-    );
+    // Simple case-insensitive search for EDUCATION section
+    const eduIdx = text.search(/\bEDUCATION\b/i);
     
-    if (!eduMatch) {
-      // Try alternative section names
-      const altMatch = text.match(
-        /(?:^|\n)\s*(?:ACADEMIC\s+BACKGROUND|EDUCATIONAL\s+BACKGROUND|QUALIFICATIONS)\b[^\n]*\n(.*?)(?=\n\s*(?:EXPERIENCE|SKILLS|$))/is
-      );
-      if (!altMatch) {
-        logger.info('No education section found in resume');
-        return education;
-      }
-      const sectionText = altMatch[1];
-      logger.info(`Found education section (alt). Preview: ${sectionText.substring(0, 300)}...`);
-      return this.parseEducationSection(sectionText);
+    if (eduIdx === -1) {
+      logger.info('No education section found in resume');
+      return education;
     }
     
-    const sectionText = eduMatch[1];
-    logger.info(`Found education section. Preview: ${sectionText.substring(0, 300)}...`);
+    // Find the next major section header after EDUCATION
+    const sectionsAfterEdu = text.substring(eduIdx + 9); // Skip past "EDUCATION"
+    const nextSectionMatch = sectionsAfterEdu.search(/\b(EXPERIENCE|PROFESSIONAL\s+EXPERIENCE|WORK\s+EXPERIENCE|SKILLS|PROJECTS|CERTIFICATIONS|LANGUAGES|REFERENCES)\b/i);
+    
+    let sectionText: string;
+    if (nextSectionMatch !== -1) {
+      sectionText = sectionsAfterEdu.substring(0, nextSectionMatch);
+    } else {
+      // Education is the last section
+      sectionText = sectionsAfterEdu;
+    }
+    
+    logger.info(`Found education section at index ${eduIdx}. Preview (first 300 chars): ${sectionText.substring(0, 300)}...`);
+    
     return this.parseEducationSection(sectionText);
   }
 
