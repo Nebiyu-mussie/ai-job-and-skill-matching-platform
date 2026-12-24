@@ -79,16 +79,30 @@ export default function RecommendedJobCard({ job }: JobCardProps) {
 
   const matchLevel = getMatchLevel(matchScore);
 
+  // Helper function to safely format location (can be string or object)
+  const formatLocation = (loc: any): string => {
+    if (!loc) return 'Remote';
+    if (typeof loc === 'string') return loc;
+    if (typeof loc === 'object') {
+      if (loc.isRemote) return loc.remoteType ? `Remote (${loc.remoteType})` : 'Remote';
+      const parts = [loc.city, loc.country].filter(Boolean);
+      return parts.length > 0 ? parts.join(', ') : 'Remote';
+    }
+    return 'Remote';
+  };
+
   // Safe extraction of company info
   const companyName = job?.employer?.companyName || job?.company?.name || 'Company';
-  const location = job?.location || 'Remote';
+  const location = formatLocation(job?.location);
   const jobType = job?.jobType || 'Full-time';
   const title = job?.title || 'Job Title';
   const createdAt = job?.createdAt || new Date().toISOString();
   
-  // Safe salary extraction
-  const salaryMin = job?.salary?.min || job?.salaryRange?.min;
-  const salaryMax = job?.salary?.max || job?.salaryRange?.max;
+  // Safe salary extraction with number checks
+  const salaryMin = typeof job?.salary?.min === 'number' ? job.salary.min : 
+                    typeof job?.salaryRange?.min === 'number' ? job.salaryRange.min : null;
+  const salaryMax = typeof job?.salary?.max === 'number' ? job.salary.max :
+                    typeof job?.salaryRange?.max === 'number' ? job.salaryRange.max : null;
 
   return (
     <div className="border rounded-lg hover:shadow-lg transition bg-card">
@@ -117,11 +131,11 @@ export default function RecommendedJobCard({ job }: JobCardProps) {
             <Briefcase className="h-4 w-4" />
             <span className="capitalize">{jobType}</span>
           </div>
-          {(salaryMin || salaryMax) && (
+          {(salaryMin !== null || salaryMax !== null) && (
             <div className="flex items-center gap-1">
               <DollarSign className="h-4 w-4" />
               <span>
-                {salaryMin ? `$${salaryMin.toLocaleString()}` : ''}{salaryMin && salaryMax ? ' - ' : ''}{salaryMax ? `$${salaryMax.toLocaleString()}` : ''}
+                {salaryMin !== null ? `$${salaryMin.toLocaleString()}` : ''}{salaryMin !== null && salaryMax !== null ? ' - ' : ''}{salaryMax !== null ? `$${salaryMax.toLocaleString()}` : ''}
               </span>
             </div>
           )}
