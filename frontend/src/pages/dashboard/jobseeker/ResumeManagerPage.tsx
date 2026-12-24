@@ -1,14 +1,17 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useCallback } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useDropzone } from 'react-dropzone';
 import { FileText, Upload, Star, Trash2, RefreshCw, Download, CheckCircle2, Clock, AlertCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api, { getErrorMessage } from '@/lib/api';
 import { formatFileSize, formatDate } from '@/lib/utils';
+import { useAuthStore } from '@/store/authStore';
 
 export default function ResumeManagerPage() {
   const queryClient = useQueryClient();
+  const { updateUser } = useAuthStore();
+  const previousParsedCount = useRef<number>(0);
 
   const { data, isLoading } = useQuery({
     queryKey: ['my-resumes'],
@@ -16,7 +19,38 @@ export default function ResumeManagerPage() {
       const res = await api.get('/resumes');
       return res.data.data.resumes;
     },
+    refetchInterval: (query) => {
+      const resumes = query.state.data || [];
+      const hasParsing = resumes.some((r: any) => !r.isParsed && !r.parsingError);
+      // Poll every 3 seconds if any resume is currently parsing
+      return hasParsing ? 3000 : false;
+    },
   });
+
+  // Refresh profile when a resume finishes parsing
+  useEffect(() => {
+    const resumes = data || [];
+    const parsedCount = resumes.filter((r: any) => r.isParsed).length;
+    
+    // If parsed count increased, fetch fresh profile data
+    if (parsedCount > previousParsedCount.current && previousParsedCount.current > 0) {
+      const refreshProfile = async () => {
+        try {
+          const response = await api.get('/users/profile');
+          if (response.data?.success && response.data?.data?.user) {
+            updateUser(response.data.data.user);
+            toast.success('Profile updated with parsed resume data!');
+          }
+        } catch (error) {
+          console.error('Failed to refresh profile:', error);
+        }
+      };
+      
+      refreshProfile();
+    }
+    
+    previousParsedCount.current = parsedCount;
+  }, [data, updateUser]);
 
   const uploadMutation = useMutation({
     mutationFn: async (file: File) => {

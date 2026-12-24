@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -96,6 +96,28 @@ export default function ProfilePage() {
   const { user, updateUser } = useAuthStore();
   const queryClient = useQueryClient();
   const [imageUploading, setImageUploading] = useState(false);
+  
+  // Fetch fresh profile data on mount
+  useEffect(() => {
+    const fetchFreshProfile = async () => {
+      try {
+        const response = await api.get('/users/profile');
+        if (response.data?.success && response.data?.data?.user) {
+          const freshUser = response.data.data.user;
+          updateUser(freshUser);
+          
+          // Update local state with fresh data
+          setSkills(freshUser.skills || []);
+          setExperience(freshUser.experience || []);
+          setEducation(freshUser.education || []);
+        }
+      } catch (error) {
+        console.error('Failed to fetch fresh profile:', error);
+      }
+    };
+
+    fetchFreshProfile();
+  }, [updateUser]);
   
   // Image cropper state
   const [showCropper, setShowCropper] = useState(false);
