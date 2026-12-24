@@ -213,17 +213,22 @@ export const sendMessage = async (req: AuthRequest, res: Response, next: NextFun
     // Get the actual sender ID based on role
     let senderId = userId;
     let senderModel = 'User';
+    let senderName = '';
     
     if (senderRole === 'employer') {
       // Find the employer document for this user
-      const employer = await Employer.findOne({ user: userId });
+      const employer = await Employer.findOne({ user: userId }).select('companyName');
       if (!employer) {
         throw ApiError.notFound('Employer profile not found');
       }
       senderId = employer._id;
       senderModel = 'Employer';
+      senderName = employer.companyName || 'Employer';
     } else {
       senderModel = 'User';
+      senderName = req.user.firstName && req.user.lastName 
+        ? `${req.user.firstName} ${req.user.lastName}` 
+        : 'User';
     }
 
     if (!text || text.trim().length === 0) {
@@ -231,6 +236,8 @@ export const sendMessage = async (req: AuthRequest, res: Response, next: NextFun
     }
 
     let conversation;
+    let actualRecipientId: mongoose.Types.ObjectId;
+    let recipientUserId: mongoose.Types.ObjectId;
 
     if (conversationId) {
       // Use existing conversation
@@ -241,6 +248,20 @@ export const sendMessage = async (req: AuthRequest, res: Response, next: NextFun
 
       if (!conversation) {
         throw ApiError.notFound('Conversation not found or access denied');
+      }
+
+      // Find the recipient (the other participant)
+      const otherParticipantIndex = conversation.participants.findIndex(
+        (p) => p.toString() !== senderId.toString()
+      );
+      actualRecipientId = conversation.participants[otherParticipantIndex];
+      
+      // Get the user ID of the recipient for notification
+      if (conversation.participantModels[otherParticipantIndex] === 'Employer') {
+        const recipientEmployer = await Employer.findById(actualRecipientId).select('user');
+        recipientUserId = recipientEmployer?.user as mongoose.Types.ObjectId;
+      } else {
+        recipientUserId = actualRecipientId;
       }
     } else if (recipientId) {
       // Create or find conversation with recipient
@@ -257,6 +278,14 @@ export const sendMessage = async (req: AuthRequest, res: Response, next: NextFun
       }
 
       const recipientModel = recipientEmployer ? 'Employer' : 'User';
+      actualRecipientId = new mongoose.Types.ObjectId(recipientId);
+      
+      // Get the user ID of the recipient for notification
+      if (recipientModel === 'Employer') {
+        recipientUserId = recipientEmployer!.user as mongoose.Types.ObjectId;
+      } else {
+        recipientUserId = actualRecipientId;
+      }
 
       // Check if conversation already exists
       conversation = await Conversation.findOne({
@@ -289,6 +318,31 @@ export const sendMessage = async (req: AuthRequest, res: Response, next: NextFun
     // Update conversation's lastMessageAt
     await Conversation.findByIdAndUpdate(conversation._id, {
       lastMessageAt: new Date(),
+    });
+
+    // Create notification for recipient
+    const { notificationService } = require('../services/notification.service');
+    const messagePreview = text.length > 100 ? text.substring(0, 100) + '...' : text;
+    
+    // Determine notification link based on recipient role
+    const recipientUser = await User.findById(recipientUserId).select('role');
+    const notificationLink = recipientUser?.role === 'employer' 
+      ? '/employer/messages' 
+      : '/dashboard/messages';
+    
+    await notificationService.create({
+      recipientId: recipientUserId.toString(),
+      type: 'message_received',
+      title: `New message from ${senderName}`,
+      message: messagePreview,
+      link: notificationLink,
+      data: {
+        conversationId: conversation._id.toString(),
+        senderId: senderId.toString(),
+        senderName,
+      },
+      priority: 'normal',
+      channel: 'in_app', // Only in-app notification for messages
     });
 
     // Populate sender details for response

@@ -17,22 +17,24 @@ export const useSocket = () => {
   const { user, accessToken } = useAuthStore();
 
   useEffect(() => {
-    // Only initialize socket if user is logged in and is a jobseeker
-    if (user && accessToken && user.role === 'jobseeker') {
-      console.log('🔌 Initializing Socket.io for user:', user.email);
+    // Initialize socket for all authenticated users (jobseekers, employers, admins)
+    if (user && accessToken) {
+      console.log('🔌 Initializing Socket.io for user:', user.email, 'Role:', user.role);
       
       const socket = initializeSocket(accessToken);
 
-      // 🎯 TASK 4: Listen for NEW_MATCH_ALERT events
-      listenForMatchAlerts((data: MatchAlertData) => {
-        console.log('🔥 Match alert received:', data);
-        showMatchAlertToast(data);
-      });
+      // 🎯 Listen for NEW_MATCH_ALERT events (jobseekers only)
+      if (user.role === 'jobseeker') {
+        listenForMatchAlerts((data: MatchAlertData) => {
+          console.log('🔥 Match alert received:', data);
+          showMatchAlertToast(data);
+        });
+      }
 
-      // Listen for general notifications
+      // Listen for general notifications (all users)
       listenForNotifications((notification) => {
         console.log('🔔 Notification received:', notification);
-        // You can show a toast for general notifications here too
+        // Notifications will be handled by NotificationBell component
       });
 
       // Cleanup on unmount or logout

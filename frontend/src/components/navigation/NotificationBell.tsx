@@ -81,11 +81,24 @@ export default function NotificationBell() {
   // Listen for real-time notifications from Socket.io
   useEffect(() => {
     // Invalidate query when new notification arrives
-    const handleNewNotification = () => {
+    const handleNewNotification = (data: any) => {
+      console.log('🔔 New notification received via socket:', data);
       queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      
+      // Show a toast notification
+      if (data?.title) {
+        // Don't show toast for message notifications if we're already on the messages page
+        const isMessagesPage = window.location.pathname.includes('/messages');
+        if (data.type === 'message_received' && isMessagesPage) {
+          return;
+        }
+        
+        // Optional: Show toast notification
+        // toast(data.title, { description: data.message });
+      }
     };
 
-    // Listen to socket events (if socket is available)
+    // Get socket instance from window (set by socket initialization)
     const socket = (window as any).__socket__;
     if (socket) {
       socket.on('notification', handleNewNotification);
