@@ -80,13 +80,16 @@ const parseResumeAsync = async (
     });
 
     // Update user profile with extracted data
+    const user = await User.findById(userId);
+    if (!user) {
+      logger.error(`User ${userId} not found when trying to save parsed data`);
+      return;
+    }
+
+    const updateData: any = {};
+    
+    // ===== SKILLS =====
     if (parsedData.skills?.length > 0) {
-      const user = await User.findById(userId);
-      if (!user) {
-        logger.error(`User ${userId} not found when trying to save skills`);
-        return;
-      }
-      
       logger.info(`Current user skills count: ${user.skills.length}`);
       
       // Merge new skills with existing skills (avoid duplicates)
@@ -107,20 +110,7 @@ const parseResumeAsync = async (
 
       if (newSkills.length > 0) {
         logger.info(`Adding skills: ${newSkills.map(s => s.name).join(', ')}`);
-        
-        const updatedUser = await User.findByIdAndUpdate(
-          userId, 
-          {
-            $push: { skills: { $each: newSkills } },
-          },
-          { new: true } // Return the updated document
-        );
-        
-        if (updatedUser) {
-          logger.info(`Successfully added ${newSkills.length} skills. Total user skills now: ${updatedUser.skills.length}`);
-        } else {
-          logger.error(`Failed to update user ${userId} with new skills`);
-        }
+        updateData.$push = { skills: { $each: newSkills } };
       } else {
         logger.info(`No new skills to add (${parsedData.skills.length} skills extracted but all are duplicates or invalid)`);
       }
@@ -128,12 +118,107 @@ const parseResumeAsync = async (
       logger.warn(`No skills extracted from resume ${resumeId}`);
     }
 
+    // ===== EXPERIENCE =====
+    if (parsedData.experience?.length > 0) {
+      logger.info(`Processing ${parsedData.experience.length} experience entries`);
+      
+      const existingExperience = new Set(
+        user.experience.map(e => `${e.title.toLowerCase()}_${e.company.toLowerCase()}`)
+      );
+
+      const newExperience = parsedData.experience
+        .filter(exp => exp.title && exp.company)
+        .filter(exp => !existingExperience.has(`${exp.title.toLowerCase()}_${exp.company.toLowerCase()}`))
+        .map(exp => ({
+          title: exp.title,
+          company: exp.company,
+          location: exp.location || undefined,
+          startDate: exp.startDate ? new Date(exp.startDate) : new Date(),
+          endDate: exp.endDate ? new Date(exp.endDate) : undefined,
+          isCurrent: exp.isCurrent || false,
+          description: exp.description || undefined,
+        }));
+
+      if (newExperience.length > 0) {
+        logger.info(`Adding ${newExperience.length} experience entries: ${newExperience.map(e => e.title).join(', ')}`);
+        if (!updateData.$push) updateData.$push = {};
+        updateData.$push.experience = { $each: newExperience };
+      } else {
+        logger.info('No new experience entries to add (all are duplicates or invalid)');
+      }
+    }
+
+    // ===== EDUCATION =====
+    if (parsedData.education?.length > 0) {
+      logger.info(`Processing ${parsedData.education.length} education entries`);
+      
+      const existingEducation = new Set(
+        user.education.map(e => `${e.degree.toLowerCase()}_${e.institution.toLowerCase()}`)
+      );
+
+      const newEducation = parsedData.education
+        .filter(edu => edu.degree && edu.institution)
+        .filter(edu => !existingEducation.has(`${edu.degree.toLowerCase()}_${edu.institution.toLowerCase()}`))
+        .map(edu => ({
+          degree: edu.degree,
+          institution: edu.institution,
+          fieldOfStudy: edu.fieldOfStudy || 'Not Specified',
+          startDate: edu.startDate ? new Date(edu.startDate) : new Date(),
+          endDate: edu.endDate ? new Date(edu.endDate) : undefined,
+          grade: edu.grade || undefined,
+          description: undefined,
+        }));
+
+      if (newEducation.length > 0) {
+        logger.info(`Adding ${newEducation.length} education entries: ${newEducation.map(e => e.degree).join(', ')}`);
+        if (!updateData.$push) updateData.$push = {};
+        updateData.$push.education = { $each: newEducation };
+      } else {
+        logger.info('No new education entries to add (all are duplicates or invalid)');
+      }
+    }
+
+    // Apply all updates if any exist
+    if (Object.keys(updateData).length > 0) {
+      const updatedUser = await User.findByIdAndUpdate(
+        userId,
+        updateData,
+        { new: true }
+      );
+
+      if (updatedUser) {
+        logger.info(
+          `Successfully updated user profile. Skills: ${updatedUser.skills.length}, ` +
+          `Experience: ${updatedUser.experience.length}, Education: ${updatedUser.education.length}`
+        );
+      } else {
+        logger.error(`Failed to update user ${userId} with parsed data`);
+      }
+    } else {
+      logger.info('No new data to add from resume parsing');
+    }
+
     // Notify user
+    const extractedCount = {
+      skills: parsedData.skills?.length || 0,
+      experience: parsedData.experience?.length || 0,
+      education: parsedData.education?.length || 0,
+    };
+    
+    const extractedItems = [];
+    if (extractedCount.skills > 0) extractedItems.push(`${extractedCount.skills} skills`);
+    if (extractedCount.experience > 0) extractedItems.push(`${extractedCount.experience} roles`);
+    if (extractedCount.education > 0) extractedItems.push(`${extractedCount.education} degrees`);
+    
+    const extractedSummary = extractedItems.length > 0 
+      ? extractedItems.join(', ') 
+      : 'No data';
+
     await notificationService.create({
       recipientId: userId,
       type: 'resume_parsed',
       title: 'Resume Parsed Successfully',
-      message: `Your resume has been analyzed. ${parsedData.skills?.length || 0} skills extracted.`,
+      message: `Your resume has been analyzed. Extracted: ${extractedSummary}.`,
       link: '/dashboard/profile',
       channel: 'in_app',
     });
