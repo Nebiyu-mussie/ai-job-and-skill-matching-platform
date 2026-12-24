@@ -89,6 +89,7 @@ const parseResumeAsync = async (
     const updateData: any = {};
     
     // ===== SKILLS =====
+    let skillsAdded = 0;
     if (parsedData.skills?.length > 0) {
       logger.info(`Current user skills count: ${user.skills.length}`);
       
@@ -110,7 +111,21 @@ const parseResumeAsync = async (
 
       if (newSkills.length > 0) {
         logger.info(`Adding skills: ${newSkills.map(s => s.name).join(', ')}`);
-        updateData.$push = { skills: { $each: newSkills } };
+        
+        try {
+          const updatedUser = await User.findByIdAndUpdate(
+            userId,
+            { $push: { skills: { $each: newSkills } } },
+            { new: true, runValidators: true }
+          );
+          
+          if (updatedUser) {
+            skillsAdded = newSkills.length;
+            logger.info(`Successfully added ${newSkills.length} skills. Total: ${updatedUser.skills.length}`);
+          }
+        } catch (error: any) {
+          logger.error(`Error adding skills:`, error.message);
+        }
       } else {
         logger.info(`No new skills to add (${parsedData.skills.length} skills extracted but all are duplicates or invalid)`);
       }
@@ -119,6 +134,7 @@ const parseResumeAsync = async (
     }
 
     // ===== EXPERIENCE =====
+    let experienceAdded = 0;
     if (parsedData.experience?.length > 0) {
       logger.info(`Processing ${parsedData.experience.length} experience entries`);
       logger.info(`Raw experience data: ${JSON.stringify(parsedData.experience, null, 2)}`);
@@ -174,14 +190,33 @@ const parseResumeAsync = async (
       if (newExperience.length > 0) {
         logger.info(`Adding ${newExperience.length} experience entries: ${newExperience.map(e => `${e.title} at ${e.company}`).join(', ')}`);
         logger.info(`Experience entries to add: ${JSON.stringify(newExperience, null, 2)}`);
-        if (!updateData.$push) updateData.$push = {};
-        updateData.$push.experience = { $each: newExperience };
+        
+        try {
+          const updatedUser = await User.findByIdAndUpdate(
+            userId,
+            { $push: { experience: { $each: newExperience } } },
+            { new: true, runValidators: true }
+          );
+          
+          if (updatedUser) {
+            experienceAdded = newExperience.length;
+            logger.info(`Successfully added ${newExperience.length} experience entries. Total: ${updatedUser.experience.length}`);
+          }
+        } catch (error: any) {
+          logger.error(`Error adding experience:`, error.message);
+          if (error.name === 'ValidationError') {
+            Object.keys(error.errors || {}).forEach((key) => {
+              logger.error(`Experience validation error on ${key}: ${error.errors[key].message}`);
+            });
+          }
+        }
       } else {
         logger.info('No new experience entries to add (all are duplicates or invalid)');
       }
     }
 
     // ===== EDUCATION =====
+    let educationAdded = 0;
     if (parsedData.education?.length > 0) {
       logger.info(`Processing ${parsedData.education.length} education entries`);
       logger.info(`Raw education data: ${JSON.stringify(parsedData.education, null, 2)}`);
@@ -189,6 +224,68 @@ const parseResumeAsync = async (
       const existingEducation = new Set(
         user.education.map(e => `${e.degree.toLowerCase()}_${e.institution.toLowerCase()}`)
       );
+
+      // Helper function to normalize degree names
+      const normalizeDegree = (degreeStr: string | undefined): string => {
+        if (!degreeStr) return 'Other';
+        
+        const lower = degreeStr.toLowerCase().trim();
+        
+        // Bachelor's variations
+        if (lower.match(/\b(bachelor|b\.?s\.?|b\.?a\.?|bsc|ba|undergraduate)\b/i)) {
+          if (lower.includes('science')) return 'Bachelor of Science';
+          if (lower.includes('arts')) return 'Bachelor of Arts';
+          if (lower.includes('engineering')) return 'Bachelor of Engineering';
+          if (lower.includes('commerce')) return 'Bachelor of Commerce';
+          return 'Bachelor\'s Degree';
+        }
+        
+        // Master's variations
+        if (lower.match(/\b(master|m\.?s\.?|m\.?a\.?|msc|ma|mba|postgraduate)\b/i)) {
+          if (lower.includes('business')) return 'Master of Business Administration';
+          if (lower.includes('science')) return 'Master of Science';
+          if (lower.includes('arts')) return 'Master of Arts';
+          if (lower.includes('engineering')) return 'Master of Engineering';
+          return 'Master\'s Degree';
+        }
+        
+        // PhD variations
+        if (lower.match(/\b(phd|ph\.?d\.?|doctorate|doctoral)\b/i)) {
+          return 'Doctor of Philosophy (PhD)';
+        }
+        
+        // Diploma/Certificate
+        if (lower.match(/\b(diploma|certificate|cert)\b/i)) {
+          if (lower.includes('graduate')) return 'Graduate Diploma';
+          if (lower.includes('postgraduate')) return 'Postgraduate Diploma';
+          return 'Diploma';
+        }
+        
+        // Associate's
+        if (lower.match(/\b(associate|a\.?s\.?|a\.?a\.?)\b/i)) {
+          return 'Associate Degree';
+        }
+        
+        // If nothing matches, return cleaned original
+        return degreeStr.trim() || 'Other';
+      };
+
+      // Helper function to normalize field of study
+      const normalizeFieldOfStudy = (field: string | undefined, degree: string): string => {
+        if (field && field.trim().length > 0 && field.toLowerCase() !== 'not specified') {
+          return field.trim();
+        }
+        
+        // Try to extract from degree string
+        const degreeStr = degree.toLowerCase();
+        if (degreeStr.includes('computer science') || degreeStr.includes('cs')) return 'Computer Science';
+        if (degreeStr.includes('engineering')) return 'Engineering';
+        if (degreeStr.includes('business')) return 'Business Administration';
+        if (degreeStr.includes('science')) return 'Science';
+        if (degreeStr.includes('arts')) return 'Arts';
+        
+        return 'General Studies';
+      };
 
       // Helper function to safely parse dates
       const parseEducationDate = (dateStr: string | undefined): Date | undefined => {
@@ -216,19 +313,23 @@ const parseResumeAsync = async (
       };
 
       const newEducation = parsedData.education
-        .filter(edu => edu.degree && edu.institution)
+        .filter(edu => edu.degree && edu.institution) // Must have degree and institution
         .filter(edu => !existingEducation.has(`${edu.degree.toLowerCase()}_${edu.institution.toLowerCase()}`))
         .map(edu => {
+          const normalizedDegree = normalizeDegree(edu.degree);
           const startDate = parseEducationDate(edu.startDate);
           const endDate = parseEducationDate(edu.endDate);
           
           // If no valid start date, use a default (4 years ago for typical degree)
           const finalStartDate = startDate || new Date(Date.now() - 4 * 365 * 24 * 60 * 60 * 1000);
           
+          // Normalize field of study - REQUIRED field
+          const finalFieldOfStudy = normalizeFieldOfStudy(edu.fieldOfStudy, edu.degree);
+          
           return {
-            degree: edu.degree,
-            institution: edu.institution,
-            fieldOfStudy: edu.fieldOfStudy || 'Not Specified',
+            degree: normalizedDegree,
+            institution: edu.institution.trim(),
+            fieldOfStudy: finalFieldOfStudy,
             startDate: finalStartDate,
             endDate: endDate,
             grade: edu.grade || undefined,
@@ -237,70 +338,63 @@ const parseResumeAsync = async (
         });
 
       if (newEducation.length > 0) {
-        logger.info(`Adding ${newEducation.length} education entries: ${newEducation.map(e => `${e.degree} from ${e.institution}`).join(', ')}`);
+        logger.info(`Adding ${newEducation.length} education entries: ${newEducation.map(e => `${e.degree} in ${e.fieldOfStudy} from ${e.institution}`).join(', ')}`);
         logger.info(`Education entries to add: ${JSON.stringify(newEducation, null, 2)}`);
-        if (!updateData.$push) updateData.$push = {};
-        updateData.$push.education = { $each: newEducation };
+        
+        try {
+          const updatedUser = await User.findByIdAndUpdate(
+            userId,
+            { $push: { education: { $each: newEducation } } },
+            { new: true, runValidators: true }
+          );
+          
+          if (updatedUser) {
+            educationAdded = newEducation.length;
+            logger.info(`Successfully added ${newEducation.length} education entries. Total: ${updatedUser.education.length}`);
+          }
+        } catch (error: any) {
+          logger.error(`Error adding education:`, error.message);
+          if (error.name === 'ValidationError') {
+            Object.keys(error.errors || {}).forEach((key) => {
+              logger.error(`Education validation error on ${key}: ${error.errors[key].message}`);
+            });
+          }
+          logger.error(`Failed education data: ${JSON.stringify(newEducation, null, 2)}`);
+        }
       } else {
         logger.info('No new education entries to add (all are duplicates or invalid)');
       }
     }
 
-    // Apply all updates if any exist
-    if (Object.keys(updateData).length > 0) {
-      logger.info(`Applying updates to user ${userId}: ${JSON.stringify(Object.keys(updateData))}`);
-      
-      try {
-        const updatedUser = await User.findByIdAndUpdate(
-          userId,
-          updateData,
-          { new: true, runValidators: true }
-        );
-
-        if (updatedUser) {
-          logger.info(
-            `Successfully updated user profile. Skills: ${updatedUser.skills.length}, ` +
-            `Experience: ${updatedUser.experience.length}, Education: ${updatedUser.education.length}`
-          );
-        } else {
-          logger.error(`Failed to update user ${userId} with parsed data - user not found`);
-        }
-      } catch (updateError: any) {
-        logger.error(`Error updating user ${userId}:`, updateError);
-        logger.error(`Update data that failed: ${JSON.stringify(updateData, null, 2)}`);
-        
-        // Try to log the specific validation errors
-        if (updateError.name === 'ValidationError') {
-          Object.keys(updateError.errors).forEach((key) => {
-            logger.error(`Validation error on ${key}: ${updateError.errors[key].message}`);
-          });
-        }
-      }
-    } else {
-      logger.info('No new data to add from resume parsing');
-    }
-
-    // Notify user
+    // Notify user with accurate counts
     const extractedCount = {
       skills: parsedData.skills?.length || 0,
       experience: parsedData.experience?.length || 0,
       education: parsedData.education?.length || 0,
     };
     
+    const savedCount = {
+      skills: skillsAdded,
+      experience: experienceAdded,
+      education: educationAdded,
+    };
+    
     const extractedItems = [];
-    if (extractedCount.skills > 0) extractedItems.push(`${extractedCount.skills} skills`);
-    if (extractedCount.experience > 0) extractedItems.push(`${extractedCount.experience} roles`);
-    if (extractedCount.education > 0) extractedItems.push(`${extractedCount.education} degrees`);
+    if (savedCount.skills > 0) extractedItems.push(`${savedCount.skills} skills`);
+    if (savedCount.experience > 0) extractedItems.push(`${savedCount.experience} roles`);
+    if (savedCount.education > 0) extractedItems.push(`${savedCount.education} degrees`);
     
     const extractedSummary = extractedItems.length > 0 
       ? extractedItems.join(', ') 
-      : 'No data';
+      : 'No new data';
+
+    logger.info(`Resume parsing complete. Extracted: ${extractedCount.skills} skills, ${extractedCount.experience} experience, ${extractedCount.education} education. Saved: ${extractedSummary}`);
 
     await notificationService.create({
       recipientId: userId,
       type: 'resume_parsed',
       title: 'Resume Parsed Successfully',
-      message: `Your resume has been analyzed. Extracted: ${extractedSummary}.`,
+      message: `Your resume has been analyzed. Added: ${extractedSummary}.`,
       link: '/dashboard/profile',
       channel: 'in_app',
     });
