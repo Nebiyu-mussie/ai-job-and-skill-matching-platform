@@ -694,10 +694,19 @@ class ResumeParserService {
   private parseEducationSection(sectionText: string): any[] {
     const education: any[] = [];
     const lines = sectionText.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+    const consumedLines = new Set<number>(); // Track which lines have been consumed
     
     let i = 0;
     while (i < lines.length) {
+      // Skip already consumed lines
+      if (consumedLines.has(i)) {
+        i++;
+        continue;
+      }
+      
       const line = lines[i];
+      
+      logger.info(`[Education Parse] Line ${i}: "${line.substring(0, 80)}${line.length > 80 ? '...' : ''}"`);
       
       // Skip patterns that are NOT degree entries
       const skipPatterns = [
@@ -717,16 +726,30 @@ class ResumeParserService {
       ];
       
       if (skipPatterns.some(pattern => pattern.test(line))) {
+        logger.info(`[Education Parse] Line ${i}: SKIP - matches skip pattern`);
         i++;
         continue;
       }
       
-      // Identify degree line with flexible degree prefix matching
+      // Skip institution-only lines (no standalone degree keyword)
+      const isInstitutionOnly = /university|college|institute|school|academy/i.test(line) &&
+        !/\b(B\.?\s?S\.?c?\.?|B\.?\s?A\.?|M\.?\s?S\.?c?\.?|M\.?\s?B\.?\s?A\.?|Ph\.?\s?D\.?|Bachelor(?:'s)?|Master(?:'s)?|Doctorate|Doctoral|Diploma|Certificate|Associate(?:'s)?)\b/i.test(line);
+      
+      if (isInstitutionOnly) {
+        logger.info(`[Education Parse] Line ${i}: SKIP - institution-only line without degree`);
+        i++;
+        continue;
+      }
+      
+      // Identify degree line with STRICT word boundaries to avoid matching substrings
+      // e.g., avoid matching "mba" in "Mekdela Amba University" or "ba" in "Addis Ababa"
       const degreeMatch = line.match(
-        /(B\.?\s?S\.?c?\.?|B\.?\s?A\.?|M\.?\s?S\.?c?\.?|M\.?\s?B\.?\s?A\.?|Ph\.?\s?D\.?|Bachelor[\'s]*|Master[\'s]*|Doctorate|Doctoral|Diploma|Certificate|Associate)(?:\s+(?:of\s+|in\s+|degree\s+in\s+)?([A-Za-z\s,&]+))?/i
+        /\b(B\.?\s?S\.?c?\.?|B\.?\s?A\.?|M\.?\s?S\.?c?\.?|M\.?\s?B\.?\s?A\.?|Ph\.?\s?D\.?|Bachelor(?:'s)?|Master(?:'s)?|Doctorate|Doctoral|Diploma|Certificate|Associate(?:'s)?)\b(?:\s+(?:of\s+|in\s+|degree\s+in\s+)?([A-Za-z\s,&]+))?/i
       );
       
       if (degreeMatch) {
+        logger.info(`[Education Parse] Line ${i}: Found degree match: "${degreeMatch[0]}"`);
+        
         const degreeType = degreeMatch[1].trim();
         let field = degreeMatch[2]?.trim() || '';
         
@@ -738,10 +761,16 @@ class ResumeParserService {
         let startDate: string | undefined;
         let endDate: string | undefined;
         let grade: string | undefined;
+        const linesConsumed: number[] = [];
         
         // Scan next 1-3 lines for institution, dates, and grade in ANY order
         const lookAheadLimit = Math.min(i + 4, lines.length);
         for (let j = i + 1; j < lookAheadLimit; j++) {
+          // Skip already consumed lines
+          if (consumedLines.has(j)) {
+            continue;
+          }
+          
           const nextLine = lines[j];
           
           // Check for institution (university/college/institute keywords)
@@ -753,6 +782,8 @@ class ResumeParserService {
               institution = instMatch[1].trim();
               // Remove location part if present
               institution = institution.split('|')[0].trim();
+              linesConsumed.push(j);
+              logger.info(`[Education Parse] Line ${j}: Found institution: "${institution}"`);
             }
           }
           
@@ -762,7 +793,8 @@ class ResumeParserService {
             const dateMatch = nextLine.match(
               /(?:expected\s+graduation[:\s]*)?(\d{4})\s*[-–to]*\s*(\d{4}|present|current)?/i
             );
-            if (dateMatch) {
+            if (dateMatch && !/university|college|institute|school|academy/i.test(nextLine)) {
+              // Make sure this line isn't just a university name with a year in it
               startDate = dateMatch[1];
               const endStr = dateMatch[2]?.trim();
               if (endStr) {
@@ -776,6 +808,8 @@ class ResumeParserService {
                 endDate = `Expected ${dateMatch[1]}`;
                 startDate = undefined; // Reset since this is future graduation
               }
+              linesConsumed.push(j);
+              logger.info(`[Education Parse] Line ${j}: Found date: "${dateMatch[0]}"`);
             }
           }
           
@@ -784,11 +818,14 @@ class ResumeParserService {
             const gradeMatch = nextLine.match(/(?:gpa|grade|cgpa)[:\s]*([\d.]+)/i);
             if (gradeMatch) {
               grade = gradeMatch[1];
+              linesConsumed.push(j);
+              logger.info(`[Education Parse] Line ${j}: Found grade: "${grade}"`);
             }
           }
           
           // If we found what looks like the start of next degree entry, stop looking
-          if (j > i + 1 && /^(B\.?S\.?|M\.?S\.?|Ph\.?D\.?|Bachelor|Master|Diploma)/i.test(nextLine)) {
+          if (j > i + 1 && /\b(B\.?S\.?|M\.?S\.?|Ph\.?D\.?|Bachelor|Master|Diploma)\b/i.test(nextLine)) {
+            logger.info(`[Education Parse] Line ${j}: Detected next degree entry, stopping scan-ahead`);
             break;
           }
         }
@@ -808,15 +845,23 @@ class ResumeParserService {
         if (fullDegree && fullDegree.length > 3) {
           education.push({
             degree: fullDegree.substring(0, 100),
-            institution: institution?.substring(0, 100) || '',
+            institution: institution?.substring(0, 100) || 'Not Specified',
             fieldOfStudy: field.substring(0, 100) || 'Not Specified',
             startDate,
             endDate,
             grade,
           });
           
-          logger.info(`Parsed education: ${fullDegree} from ${institution || 'unknown'}`);
+          // Mark current line and all consumed lines as processed
+          consumedLines.add(i);
+          linesConsumed.forEach(lineIdx => consumedLines.add(lineIdx));
+          
+          logger.info(`[Education Parse] ✅ Added entry: "${fullDegree}" from "${institution || 'Not Specified'}" (consumed lines: ${i}, ${linesConsumed.join(', ')})`);
+        } else {
+          logger.warn(`[Education Parse] ❌ Skipped entry: degree too short or invalid`);
         }
+      } else {
+        logger.info(`[Education Parse] Line ${i}: No degree match found`);
       }
       
       i++;
