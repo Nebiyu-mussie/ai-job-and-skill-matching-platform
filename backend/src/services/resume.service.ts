@@ -440,118 +440,302 @@ class ResumeParserService {
   }
 
   /**
-   * Extract work experience
+   * Extract work experience with section isolation and entity grouping
    */
   private extractExperience(text: string, lines: string[]): any[] {
     const experiences: any[] = [];
-    const experienceSectionRegex = /(experience|work history|employment|professional background)/i;
     
-    let inExperienceSection = false;
-    let currentExperience: any = null;
+    // Find experience section with strict boundaries
+    const expMatch = text.match(
+      /(?:^|\n)(WORK\s+)?EXPERIENCE[:\s]*\n(.*?)(?=\n(?:EDUCATION|SKILLS|PROJECTS|CERTIFICATIONS|$))/is
+    );
     
-    for (let i = 0; i < lines.length; i++) {
-      const line = lines[i];
-      const lowerLine = line.toLowerCase();
-      
-      // Detect experience section
-      if (experienceSectionRegex.test(line)) {
-        inExperienceSection = true;
-        continue;
+    if (!expMatch) {
+      // Try alternative section names
+      const altMatch = text.match(
+        /(?:^|\n)(?:PROFESSIONAL\s+)?(?:HISTORY|BACKGROUND|EMPLOYMENT)[:\s]*\n(.*?)(?=\n(?:EDUCATION|SKILLS|PROJECTS|$))/is
+      );
+      if (!altMatch) {
+        logger.info('No experience section found in resume');
+        return experiences;
       }
-      
-      // Stop at next major section
-      if (inExperienceSection && /^(education|skills|certifications?|projects?)/i.test(line)) {
-        inExperienceSection = false;
-        if (currentExperience) {
-          experiences.push(currentExperience);
-          currentExperience = null;
-        }
-      }
-      
-      if (inExperienceSection) {
-        // Look for job title patterns (often followed by company or dates)
-        const datePattern = /\b(20\d{2}|19\d{2})\b/;
-        const hasDate = datePattern.test(line);
-        
-        // Potential job title (contains common job keywords)
-        const jobKeywords = /(engineer|developer|analyst|manager|designer|architect|consultant|specialist|lead|senior|junior|intern)/i;
-        
-        if (jobKeywords.test(line) || (hasDate && line.length > 10 && line.length < 100)) {
-          // Save previous experience
-          if (currentExperience) {
-            experiences.push(currentExperience);
-          }
-          
-          // Start new experience
-          currentExperience = {
-            title: line.includes('|') ? line.split('|')[0].trim() : line.split(/\d{4}/)[0].trim(),
-            company: 'Unknown',
-            startDate: undefined,
-            endDate: undefined,
-            isCurrent: /present|current/i.test(line),
-            description: ''
-          };
-          
-          // Extract dates
-          const dates = line.match(/\b(20\d{2}|19\d{2})\b/g);
-          if (dates && dates.length > 0) {
-            currentExperience.startDate = dates[0];
-            if (dates.length > 1) {
-              currentExperience.endDate = dates[1];
-            }
-          }
-        }
-      }
+      return this.parseExperienceSection(altMatch[2]);
     }
     
-    if (currentExperience) {
-      experiences.push(currentExperience);
-    }
-    
-    return experiences.slice(0, 10); // Limit to 10 most recent
+    return this.parseExperienceSection(expMatch[2]);
   }
 
   /**
-   * Extract education
+   * Parse experience section with entity grouping
    */
-  private extractEducation(text: string, lines: string[]): any[] {
-    const education: any[] = [];
-    const educationSectionRegex = /(education|academic|qualifications?)/i;
+  private parseExperienceSection(sectionText: string): any[] {
+    const experiences: any[] = [];
+    const lines = sectionText.split('\n').map(l => l.trim()).filter(l => l.length > 0);
     
-    let inEducationSection = false;
-    
-    for (let i = 0; i < lines.length; i++) {
+    let i = 0;
+    while (i < lines.length) {
       const line = lines[i];
       
-      if (educationSectionRegex.test(line)) {
-        inEducationSection = true;
+      // Skip patterns that are NOT job entries
+      const skipPatterns = [
+        /^relevant\s+coursework/i,
+        /^capstone\s+project/i,
+        /^course\s+project/i,
+        /^key\s+responsibilities/i,
+        /^achievements/i,
+        /^accomplishments/i,
+        /^[-•·∙○●▪▫■□★☆→⇒►▸]\s/,  // Bullet points
+      ];
+      
+      if (skipPatterns.some(pattern => pattern.test(line))) {
+        i++;
         continue;
       }
       
-      if (inEducationSection && /^(experience|skills|certifications?|projects?)/i.test(line)) {
-        break;
-      }
+      // Identify potential job title line (not containing | or dates)
+      const hasDate = /(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s*\d{4}/i.test(line);
+      const hasPipe = line.includes('|');
+      const hasDash = /[–—]/.test(line);
       
-      if (inEducationSection) {
-        // Look for degree keywords
-        const degreeMatch = EDUCATION_KEYWORDS.find(keyword => 
-          line.toLowerCase().includes(keyword)
-        );
+      // Job title is usually a clean line without separators
+      if (!hasPipe && !hasDash && line.split(' ').length >= 2) {
+        let titleCandidate = line;
         
-        if (degreeMatch) {
-          const dates = line.match(/\b(20\d{2}|19\d{2})\b/g);
-          education.push({
-            degree: line,
-            institution: '',
-            fieldOfStudy: '',
-            startDate: dates && dates.length > 0 ? dates[0] : undefined,
-            endDate: dates && dates.length > 1 ? dates[1] : undefined,
+        // Remove trailing dates glued to title (e.g., "DeveloperJan 2020")
+        titleCandidate = titleCandidate.replace(
+          /(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s*\d{4}$/i,
+          ''
+        ).trim();
+        titleCandidate = titleCandidate.replace(
+          /\d{4}\s*[-–to]+\s*(?:\d{4}|present|current)/i,
+          ''
+        ).trim();
+        
+        if (titleCandidate.length < 5) {
+          i++;
+          continue;
+        }
+        
+        let company: string | undefined;
+        let location: string | undefined;
+        let startDate: string | undefined;
+        let endDate: string | undefined;
+        let isCurrent = false;
+        
+        // Check next line for company/location (Company | Location or Company – Location)
+        if (i + 1 < lines.length) {
+          const nextLine = lines[i + 1];
+          
+          if (nextLine.includes('|')) {
+            const parts = nextLine.split('|');
+            company = parts[0].trim();
+            location = parts.length > 1 ? parts[1].trim() : undefined;
+            i++; // Consume company line
+          } else if (/[–—]/.test(nextLine)) {
+            const parts = nextLine.split(/[–—]/);
+            company = parts[0].trim();
+            location = parts.length > 1 ? parts[1].trim() : undefined;
+            i++; // Consume company line
+          } else if (!/(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|20\d{2})/i.test(nextLine)) {
+            // Next line doesn't look like a date, treat as company
+            company = nextLine.trim();
+            i++; // Consume company line
+          }
+        }
+        
+        // Check next line for dates
+        if (i + 1 < lines.length) {
+          const dateLine = lines[i + 1];
+          const dateMatch = dateLine.match(
+            /(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s*\d{4}\s*[-–to]+\s*(?:(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s*\d{4}|present|current)/i
+          );
+          
+          if (dateMatch) {
+            const yearMatch = dateMatch[0].match(/\d{4}/);
+            startDate = dateMatch[1] + (yearMatch ? ' ' + yearMatch[0] : '');
+            const endPart = dateMatch[0].split(/-|–|to/i)[1]?.trim();
+            
+            if (endPart && /present|current/i.test(endPart)) {
+              endDate = 'Present';
+              isCurrent = true;
+            } else {
+              const endMatch = endPart?.match(/(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s*\d{4}/i);
+              if (endMatch) {
+                endDate = endMatch[0];
+              }
+            }
+            i++; // Consume date line
+          }
+        }
+        
+        // Only add if we have a valid title
+        if (titleCandidate && titleCandidate.length > 2) {
+          experiences.push({
+            title: titleCandidate.substring(0, 100),
+            company: company?.substring(0, 100) || '',
+            location: location?.substring(0, 100),
+            startDate,
+            endDate,
+            isCurrent,
+            description: '',
           });
         }
       }
+      
+      i++;
     }
     
-    return education.slice(0, 5);
+    logger.info(`Extracted ${experiences.length} experience entries from section`);
+    return experiences.slice(0, 10); // Max 10 entries
+  }
+
+  /**
+   * Extract education with section isolation and entity grouping
+   */
+  private extractEducation(text: string, lines: string[]): any[] {
+    const education: any[] = [];
+    
+    // Find education section with strict boundaries
+    const eduMatch = text.match(
+      /(?:^|\n)EDUCATION[:\s]*\n(.*?)(?=\n(?:EXPERIENCE|SKILLS|PROJECTS|CERTIFICATIONS|LANGUAGES|$))/is
+    );
+    
+    if (!eduMatch) {
+      // Try alternative section names
+      const altMatch = text.match(
+        /(?:^|\n)(?:ACADEMIC|EDUCATIONAL)\s+(?:BACKGROUND|QUALIFICATIONS)[:\s]*\n(.*?)(?=\n(?:EXPERIENCE|SKILLS|$))/is
+      );
+      if (!altMatch) {
+        logger.info('No education section found in resume');
+        return education;
+      }
+      return this.parseEducationSection(altMatch[2] || altMatch[1]);
+    }
+    
+    return this.parseEducationSection(eduMatch[1]);
+  }
+
+  /**
+   * Parse education section with entity grouping
+   */
+  private parseEducationSection(sectionText: string): any[] {
+    const education: any[] = [];
+    const lines = sectionText.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+    
+    let i = 0;
+    while (i < lines.length) {
+      const line = lines[i];
+      
+      // Skip patterns that are NOT degree entries
+      const skipPatterns = [
+        /^relevant\s+coursework/i,
+        /^capstone\s+project/i,
+        /^course\s+project/i,
+        /^coursework:/i,
+        /^thesis:/i,
+        /^dissertation:/i,
+        /^gpa:/i,
+        /^grade:/i,
+        /^activities:/i,
+        /^honors:/i,
+        /^awards:/i,
+        /^achievements:/i,
+        /^[-•·∙○●▪▫■□★☆→⇒►▸]\s/,  // Bullet points
+      ];
+      
+      if (skipPatterns.some(pattern => pattern.test(line))) {
+        i++;
+        continue;
+      }
+      
+      // Identify degree line (contains degree keywords)
+      const degreeMatch = line.match(
+        /(B\.?S\.?c?\.?|B\.?A\.?|M\.?S\.?c?\.?|M\.?B\.?A\.?|Ph\.?D\.?|Bachelor[\'s]*|Master[\'s]*|Doctorate|Doctoral|Diploma|Certificate|Associate)\s+(?:of\s+|in\s+|degree\s+in\s+)?([A-Za-z\s,&]+)/i
+      );
+      
+      if (degreeMatch) {
+        const degreeType = degreeMatch[1].trim();
+        let field = degreeMatch[2].trim();
+        
+        // Clean field name (remove trailing dates, etc.)
+        field = field.replace(/\s*[-–]\s*\d{4}/g, '').trim();
+        field = field.replace(/\s*\(\d{4}\s*[-–]\s*\d{4}\)/g, '').trim();
+        
+        let institution: string | undefined;
+        let startDate: string | undefined;
+        let endDate: string | undefined;
+        let grade: string | undefined;
+        
+        // Look ahead for university/institution line
+        if (i + 1 < lines.length) {
+          const nextLine = lines[i + 1];
+          
+          // Check if next line contains university/college/institute keywords
+          if (/university|college|institute|school|academy/i.test(nextLine)) {
+            const instMatch = nextLine.match(
+              /([A-Za-z\s]+(?:University|College|Institute|School|Academy)[A-Za-z\s]*)/i
+            );
+            if (instMatch) {
+              institution = instMatch[1].trim();
+              // Remove location part if present (e.g., "MIT | Cambridge, MA")
+              institution = institution.split('|')[0].trim();
+              i++; // Consume institution line
+            }
+          }
+        }
+        
+        // Check for dates
+        if (i + 1 < lines.length) {
+          const dateLine = lines[i + 1];
+          const dateMatch = dateLine.match(
+            /(\d{4})\s*[-–to]+\s*(\d{4}|present|current|expected\s+\d{4})/i
+          );
+          
+          if (dateMatch) {
+            startDate = dateMatch[1];
+            const endStr = dateMatch[2].trim();
+            if (/expected/i.test(endStr)) {
+              endDate = endStr;
+            } else if (/present|current/i.test(endStr)) {
+              endDate = 'Present';
+            } else {
+              endDate = endStr;
+            }
+            i++; // Consume date line
+          }
+        }
+        
+        // Check for grade/GPA
+        if (i + 1 < lines.length) {
+          const gradeLine = lines[i + 1];
+          const gradeMatch = gradeLine.match(/(?:gpa|grade|cgpa)[:\s]*([\d.]+)/i);
+          if (gradeMatch) {
+            grade = gradeMatch[1];
+            i++; // Consume grade line
+          }
+        }
+        
+        // Build full degree name
+        const fullDegree = `${degreeType} ${field}`.trim();
+        
+        // Only add valid degree entries
+        if (fullDegree && fullDegree.length > 3) {
+          education.push({
+            degree: fullDegree.substring(0, 100),
+            institution: institution?.substring(0, 100) || '',
+            fieldOfStudy: field.substring(0, 100),
+            startDate,
+            endDate,
+            grade,
+          });
+        }
+      }
+      
+      i++;
+    }
+    
+    logger.info(`Extracted ${education.length} education entries from section`);
+    return education.slice(0, 5); // Max 5 entries
   }
 
   /**
