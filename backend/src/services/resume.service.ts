@@ -531,6 +531,36 @@ class ResumeParserService {
       if (!hasPipe && !hasDash && line.split(' ').length >= 2) {
         let titleCandidate = line;
         
+        // Check if date range is glued to the end of the title BEFORE stripping it
+        const dateOnSameLineMatch = titleCandidate.match(
+          /(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s*\d{4}\s*[-–to]+\s*(?:(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s*\d{4}|present|current)/i
+        );
+        
+        let company: string | undefined;
+        let location: string | undefined;
+        let startDate: string | undefined;
+        let endDate: string | undefined;
+        let isCurrent = false;
+        let hasCompanyOrDate = false;
+        
+        // If date range found on same line, extract it and set flag
+        if (dateOnSameLineMatch) {
+          hasCompanyOrDate = true;
+          const yearMatch = dateOnSameLineMatch[0].match(/\d{4}/);
+          startDate = dateOnSameLineMatch[1] + (yearMatch ? ' ' + yearMatch[0] : '');
+          const endPart = dateOnSameLineMatch[0].split(/-|–|to/i)[1]?.trim();
+          
+          if (endPart && /present|current/i.test(endPart)) {
+            endDate = 'Present';
+            isCurrent = true;
+          } else {
+            const endMatch = endPart?.match(/(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s*\d{4}/i);
+            if (endMatch) {
+              endDate = endMatch[0];
+            }
+          }
+        }
+        
         // Remove trailing dates glued to title (e.g., "DeveloperJan 2020")
         titleCandidate = titleCandidate.replace(
           /(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s*\d{4}$/i,
@@ -545,13 +575,6 @@ class ResumeParserService {
           i++;
           continue;
         }
-        
-        let company: string | undefined;
-        let location: string | undefined;
-        let startDate: string | undefined;
-        let endDate: string | undefined;
-        let isCurrent = false;
-        let hasCompanyOrDate = false;
         
         // Check next line for company/location (Company | Location or Company – Location)
         if (i + 1 < lines.length) {
@@ -605,6 +628,9 @@ class ResumeParserService {
           }
         }
         
+        // Debug logging before the hasCompanyOrDate check
+        logger.info(`[Experience Debug] titleCandidate: "${titleCandidate}", company: "${company || 'N/A'}", startDate: "${startDate || 'N/A'}", hasCompanyOrDate: ${hasCompanyOrDate}`);
+        
         // Only add if we have a valid title AND either company or date
         if (titleCandidate && titleCandidate.length > 2 && hasCompanyOrDate) {
           experiences.push({
@@ -616,6 +642,9 @@ class ResumeParserService {
             isCurrent,
             description: '',
           });
+          logger.info(`[Experience Debug] ✅ Added entry: "${titleCandidate}" at "${company || 'Unknown'}"`);
+        } else {
+          logger.warn(`[Experience Debug] ❌ Skipped entry: titleCandidate="${titleCandidate}", hasCompanyOrDate=${hasCompanyOrDate}`);
         }
       }
       
@@ -633,15 +662,15 @@ class ResumeParserService {
     const education: any[] = [];
     
     // Find education section with flexible, case-insensitive matching
-    // Allow section header to be followed immediately by degree content
+    // Restore \n after section header to properly consume the header line
     const eduMatch = text.match(
-      /(?:^|\n)\s*(?:ACADEMIC\s+)?EDUCATION\b[^\n]*(.*?)(?=\n\s*(?:EXPERIENCE|SKILLS|PROJECTS|CERTIFICATIONS|LANGUAGES|$))/is
+      /(?:^|\n)\s*(?:ACADEMIC\s+)?EDUCATION\b[^\n]*\n(.*?)(?=\n\s*(?:EXPERIENCE|SKILLS|PROJECTS|CERTIFICATIONS|LANGUAGES|$))/is
     );
     
     if (!eduMatch) {
       // Try alternative section names
       const altMatch = text.match(
-        /(?:^|\n)\s*(?:ACADEMIC\s+BACKGROUND|EDUCATIONAL\s+BACKGROUND|QUALIFICATIONS)\b[^\n]*(.*?)(?=\n\s*(?:EXPERIENCE|SKILLS|$))/is
+        /(?:^|\n)\s*(?:ACADEMIC\s+BACKGROUND|EDUCATIONAL\s+BACKGROUND|QUALIFICATIONS)\b[^\n]*\n(.*?)(?=\n\s*(?:EXPERIENCE|SKILLS|$))/is
       );
       if (!altMatch) {
         logger.info('No education section found in resume');
