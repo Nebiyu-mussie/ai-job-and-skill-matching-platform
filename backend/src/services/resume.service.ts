@@ -445,24 +445,28 @@ class ResumeParserService {
   private extractExperience(text: string, lines: string[]): any[] {
     const experiences: any[] = [];
     
-    // Find experience section with strict boundaries
+    // Find experience section with flexible, case-insensitive matching
     const expMatch = text.match(
-      /(?:^|\n)(WORK\s+)?EXPERIENCE[:\s]*\n(.*?)(?=\n(?:EDUCATION|SKILLS|PROJECTS|CERTIFICATIONS|$))/is
+      /(?:^|\n)\s*(?:PROFESSIONAL\s+|WORK\s+)?EXPERIENCE\b[^\n]*\n(.*?)(?=\n\s*(?:EDUCATION|SKILLS|PROJECTS|CERTIFICATIONS|$))/is
     );
     
     if (!expMatch) {
       // Try alternative section names
       const altMatch = text.match(
-        /(?:^|\n)(?:PROFESSIONAL\s+)?(?:HISTORY|BACKGROUND|EMPLOYMENT)[:\s]*\n(.*?)(?=\n(?:EDUCATION|SKILLS|PROJECTS|$))/is
+        /(?:^|\n)\s*(?:EMPLOYMENT|WORK\s+HISTORY|PROFESSIONAL\s+BACKGROUND)\b[^\n]*\n(.*?)(?=\n\s*(?:EDUCATION|SKILLS|PROJECTS|$))/is
       );
       if (!altMatch) {
         logger.info('No experience section found in resume');
         return experiences;
       }
-      return this.parseExperienceSection(altMatch[2]);
+      const sectionText = altMatch[1];
+      logger.info(`Found experience section (alt). Preview: ${sectionText.substring(0, 300)}...`);
+      return this.parseExperienceSection(sectionText);
     }
     
-    return this.parseExperienceSection(expMatch[2]);
+    const sectionText = expMatch[1];
+    logger.info(`Found experience section. Preview: ${sectionText.substring(0, 300)}...`);
+    return this.parseExperienceSection(sectionText);
   }
 
   /**
@@ -595,28 +599,32 @@ class ResumeParserService {
   private extractEducation(text: string, lines: string[]): any[] {
     const education: any[] = [];
     
-    // Find education section with strict boundaries
+    // Find education section with flexible, case-insensitive matching
     const eduMatch = text.match(
-      /(?:^|\n)EDUCATION[:\s]*\n(.*?)(?=\n(?:EXPERIENCE|SKILLS|PROJECTS|CERTIFICATIONS|LANGUAGES|$))/is
+      /(?:^|\n)\s*(?:ACADEMIC\s+)?EDUCATION\b[^\n]*\n(.*?)(?=\n\s*(?:EXPERIENCE|SKILLS|PROJECTS|CERTIFICATIONS|LANGUAGES|$))/is
     );
     
     if (!eduMatch) {
       // Try alternative section names
       const altMatch = text.match(
-        /(?:^|\n)(?:ACADEMIC|EDUCATIONAL)\s+(?:BACKGROUND|QUALIFICATIONS)[:\s]*\n(.*?)(?=\n(?:EXPERIENCE|SKILLS|$))/is
+        /(?:^|\n)\s*(?:ACADEMIC\s+BACKGROUND|EDUCATIONAL\s+BACKGROUND|QUALIFICATIONS)\b[^\n]*\n(.*?)(?=\n\s*(?:EXPERIENCE|SKILLS|$))/is
       );
       if (!altMatch) {
         logger.info('No education section found in resume');
         return education;
       }
-      return this.parseEducationSection(altMatch[2] || altMatch[1]);
+      const sectionText = altMatch[1];
+      logger.info(`Found education section (alt). Preview: ${sectionText.substring(0, 300)}...`);
+      return this.parseEducationSection(sectionText);
     }
     
-    return this.parseEducationSection(eduMatch[1]);
+    const sectionText = eduMatch[1];
+    logger.info(`Found education section. Preview: ${sectionText.substring(0, 300)}...`);
+    return this.parseEducationSection(sectionText);
   }
 
   /**
-   * Parse education section with entity grouping
+   * Parse education section with entity grouping and flexible block order
    */
   private parseEducationSection(sectionText: string): any[] {
     const education: any[] = [];
@@ -648,14 +656,14 @@ class ResumeParserService {
         continue;
       }
       
-      // Identify degree line (contains degree keywords)
+      // Identify degree line with flexible degree prefix matching
       const degreeMatch = line.match(
-        /(B\.?S\.?c?\.?|B\.?A\.?|M\.?S\.?c?\.?|M\.?B\.?A\.?|Ph\.?D\.?|Bachelor[\'s]*|Master[\'s]*|Doctorate|Doctoral|Diploma|Certificate|Associate)\s+(?:of\s+|in\s+|degree\s+in\s+)?([A-Za-z\s,&]+)/i
+        /(B\.?\s?S\.?c?\.?|B\.?\s?A\.?|M\.?\s?S\.?c?\.?|M\.?\s?B\.?\s?A\.?|Ph\.?\s?D\.?|Bachelor[\'s]*|Master[\'s]*|Doctorate|Doctoral|Diploma|Certificate|Associate)(?:\s+(?:of\s+|in\s+|degree\s+in\s+)?([A-Za-z\s,&]+))?/i
       );
       
       if (degreeMatch) {
         const degreeType = degreeMatch[1].trim();
-        let field = degreeMatch[2].trim();
+        let field = degreeMatch[2]?.trim() || '';
         
         // Clean field name (remove trailing dates, etc.)
         field = field.replace(/\s*[-–]\s*\d{4}/g, '').trim();
@@ -666,68 +674,83 @@ class ResumeParserService {
         let endDate: string | undefined;
         let grade: string | undefined;
         
-        // Look ahead for university/institution line
-        if (i + 1 < lines.length) {
-          const nextLine = lines[i + 1];
+        // Scan next 1-3 lines for institution, dates, and grade in ANY order
+        const lookAheadLimit = Math.min(i + 4, lines.length);
+        for (let j = i + 1; j < lookAheadLimit; j++) {
+          const nextLine = lines[j];
           
-          // Check if next line contains university/college/institute keywords
-          if (/university|college|institute|school|academy/i.test(nextLine)) {
+          // Check for institution (university/college/institute keywords)
+          if (!institution && /university|college|institute|school|academy/i.test(nextLine)) {
             const instMatch = nextLine.match(
               /([A-Za-z\s]+(?:University|College|Institute|School|Academy)[A-Za-z\s]*)/i
             );
             if (instMatch) {
               institution = instMatch[1].trim();
-              // Remove location part if present (e.g., "MIT | Cambridge, MA")
+              // Remove location part if present
               institution = institution.split('|')[0].trim();
-              i++; // Consume institution line
             }
           }
-        }
-        
-        // Check for dates
-        if (i + 1 < lines.length) {
-          const dateLine = lines[i + 1];
-          const dateMatch = dateLine.match(
-            /(\d{4})\s*[-–to]+\s*(\d{4}|present|current|expected\s+\d{4})/i
-          );
           
-          if (dateMatch) {
-            startDate = dateMatch[1];
-            const endStr = dateMatch[2].trim();
-            if (/expected/i.test(endStr)) {
-              endDate = endStr;
-            } else if (/present|current/i.test(endStr)) {
-              endDate = 'Present';
-            } else {
-              endDate = endStr;
+          // Check for dates (supports various formats)
+          if (!startDate && !endDate) {
+            // Format: "2018 - 2022" or "Expected Graduation: 2027"
+            const dateMatch = nextLine.match(
+              /(?:expected\s+graduation[:\s]*)?(\d{4})\s*[-–to]*\s*(\d{4}|present|current)?/i
+            );
+            if (dateMatch) {
+              startDate = dateMatch[1];
+              const endStr = dateMatch[2]?.trim();
+              if (endStr) {
+                if (/present|current/i.test(endStr)) {
+                  endDate = 'Present';
+                } else {
+                  endDate = endStr;
+                }
+              } else if (/expected/i.test(nextLine)) {
+                // "Expected Graduation: 2027" with only one year
+                endDate = `Expected ${dateMatch[1]}`;
+                startDate = undefined; // Reset since this is future graduation
+              }
             }
-            i++; // Consume date line
+          }
+          
+          // Check for grade/GPA
+          if (!grade) {
+            const gradeMatch = nextLine.match(/(?:gpa|grade|cgpa)[:\s]*([\d.]+)/i);
+            if (gradeMatch) {
+              grade = gradeMatch[1];
+            }
+          }
+          
+          // If we found what looks like the start of next degree entry, stop looking
+          if (j > i + 1 && /^(B\.?S\.?|M\.?S\.?|Ph\.?D\.?|Bachelor|Master|Diploma)/i.test(nextLine)) {
+            break;
           }
         }
         
-        // Check for grade/GPA
-        if (i + 1 < lines.length) {
-          const gradeLine = lines[i + 1];
-          const gradeMatch = gradeLine.match(/(?:gpa|grade|cgpa)[:\s]*([\d.]+)/i);
-          if (gradeMatch) {
-            grade = gradeMatch[1];
-            i++; // Consume grade line
+        // If field is still empty, try to extract from institution line
+        if (!field && institution) {
+          const fieldMatch = institution.match(/of\s+([A-Za-z\s]+)/i);
+          if (fieldMatch) {
+            field = fieldMatch[1].trim();
           }
         }
         
         // Build full degree name
-        const fullDegree = `${degreeType} ${field}`.trim();
+        const fullDegree = field ? `${degreeType} ${field}`.trim() : degreeType;
         
         // Only add valid degree entries
         if (fullDegree && fullDegree.length > 3) {
           education.push({
             degree: fullDegree.substring(0, 100),
             institution: institution?.substring(0, 100) || '',
-            fieldOfStudy: field.substring(0, 100),
+            fieldOfStudy: field.substring(0, 100) || 'Not Specified',
             startDate,
             endDate,
             grade,
           });
+          
+          logger.info(`Parsed education: ${fullDegree} from ${institution || 'unknown'}`);
         }
       }
       
