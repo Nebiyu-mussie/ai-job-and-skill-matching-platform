@@ -308,67 +308,258 @@ class ResumeParser:
         return 'intermediate'
     
     def _extract_experience(self, text: str) -> List[Dict]:
-        """Extract work experience"""
+        """Extract work experience with improved parsing"""
         experiences = []
         
-        # Find experience section
-        exp_pattern = re.compile(
-            r'(?:work\s+)?experience[:\s]+(.*?)(?=\neducation|\ncertification|\nskills|\n\n\n)',
-            re.I | re.DOTALL
+        # Find experience section boundaries
+        exp_match = re.search(
+            r'(?:^|\n)(?:WORK\s+)?EXPERIENCE[:\s]*\n(.*?)(?=\n(?:EDUCATION|SKILLS|PROJECTS|CERTIFICATIONS|$))',
+            text,
+            re.I | re.DOTALL | re.MULTILINE
         )
         
-        match = exp_pattern.search(text)
-        exp_text = match.group(1) if match else text
+        if not exp_match:
+            # Fallback: Try alternative section names
+            exp_match = re.search(
+                r'(?:^|\n)(?:PROFESSIONAL\s+)?(?:HISTORY|BACKGROUND)[:\s]*\n(.*?)(?=\n(?:EDUCATION|SKILLS|PROJECTS|$))',
+                text,
+                re.I | re.DOTALL | re.MULTILINE
+            )
         
-        # Pattern for job entries
-        job_pattern = re.compile(
-            r'([A-Za-z\s,]+?)\s*[\|\-–at]\s*([A-Za-z\s&,.]+?)\s*'
-            r'(\d{4}|\w+\s+\d{4})\s*[-–to]+\s*(\d{4}|\w+\s+\d{4}|present|current)',
-            re.I
-        )
+        if not exp_match:
+            logger.warning("No experience section found in resume")
+            return experiences
         
-        for match in job_pattern.finditer(exp_text):
-            experiences.append({
-                "title": match.group(1).strip()[:100],
-                "company": match.group(2).strip()[:100],
-                "startDate": match.group(3).strip(),
-                "endDate": match.group(4).strip(),
-                "isCurrent": match.group(4).lower() in ['present', 'current', 'now'],
-                "description": "",
-            })
+        exp_text = exp_match.group(1).strip()
+        lines = [l.strip() for l in exp_text.split('\n') if l.strip()]
         
+        i = 0
+        while i < len(lines):
+            line = lines[i]
+            
+            # Skip bullet points, relevant coursework, capstone, etc.
+            if any(skip in line.lower() for skip in [
+                'relevant coursework', 'capstone project', 'course project',
+                'key responsibilities', 'achievements', 'accomplishments',
+            ]):
+                i += 1
+                continue
+            
+            # Skip lines starting with bullets or dashes
+            if re.match(r'^[-•·∙○●▪▫■□★☆→⇒►▸]\s', line):
+                i += 1
+                continue
+            
+            # Try to identify job title line (usually first significant line, or capitalized)
+            # Look for patterns like: "Software Engineer" or "Full Stack Developer"
+            if len(line.split()) >= 2 and not any(char in line for char in ['|', '–', '—']):
+                # This might be a title line
+                title_candidate = line
+                
+                # Remove trailing date text glued to title (e.g., "DeveloperJan 2020")
+                title_candidate = re.sub(r'(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s*\d{4}$', '', title_candidate, flags=re.I).strip()
+                title_candidate = re.sub(r'\d{4}\s*[-–to]+\s*(?:\d{4}|present)', '', title_candidate, flags=re.I).strip()
+                
+                # Look ahead for company line (usually contains | or location)
+                company = None
+                location = None
+                start_date = None
+                end_date = None
+                is_current = False
+                
+                # Check next line for company/location
+                if i + 1 < len(lines):
+                    next_line = lines[i + 1]
+                    
+                    # Company pattern: "Tech Solutions Ethiopia | Addis Ababa"
+                    if '|' in next_line:
+                        parts = next_line.split('|')
+                        company = parts[0].strip()
+                        location = parts[1].strip() if len(parts) > 1 else None
+                        i += 1  # Consume company line
+                    elif '–' in next_line or '—' in next_line:
+                        # Might be company - location with dash
+                        parts = re.split(r'[–—]', next_line)
+                        company = parts[0].strip()
+                        location = parts[1].strip() if len(parts) > 1 else None
+                        i += 1
+                    elif not any(word in next_line.lower() for word in ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec', '20']):
+                        # Next line doesn't look like a date, treat as company
+                        company = next_line.strip()
+                        i += 1
+                
+                # Check next line for dates
+                if i + 1 < len(lines):
+                    date_line = lines[i + 1]
+                    date_match = re.search(
+                        r'(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s*\d{4}\s*[-–to]+\s*(?:(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s*\d{4}|present|current)',
+                        date_line,
+                        re.I
+                    )
+                    if date_match:
+                        start_date = date_match.group(1) + ' ' + re.search(r'\d{4}', date_match.group(0)).group(0)
+                        end_part = date_match.group(0).split('-')[-1].split('–')[-1].strip()
+                        if end_part.lower() in ['present', 'current']:
+                            end_date = 'Present'
+                            is_current = True
+                        else:
+                            end_match = re.search(r'(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s*\d{4}', end_part, re.I)
+                            if end_match:
+                                end_date = end_match.group(0)
+                        i += 1  # Consume date line
+                
+                # Only add if we have at least title
+                if title_candidate and len(title_candidate) > 2:
+                    experiences.append({
+                        "title": title_candidate[:100],
+                        "company": company[:100] if company else "",
+                        "location": location[:100] if location else None,
+                        "startDate": start_date,
+                        "endDate": end_date,
+                        "isCurrent": is_current,
+                        "description": "",
+                    })
+            
+            i += 1
+        
+        logger.info(f"Extracted {len(experiences)} experience entries")
         return experiences[:10]  # Max 10 entries
     
     def _extract_education(self, text: str) -> List[Dict]:
-        """Extract education history"""
+        """Extract education history with improved parsing"""
         education = []
         
-        # Degree patterns
-        degree_pattern = re.compile(
-            r'(?:b\.?s\.?c?|b\.?a\.?|m\.?s\.?c?|m\.?b\.?a\.?|ph\.?d\.?|'
-            r'bachelor|master|doctorate|diploma|certificate|degree)\s+'
-            r'(?:of\s+|in\s+)?([A-Za-z\s,]+)',
-            re.I
+        # Find education section boundaries
+        edu_match = re.search(
+            r'(?:^|\n)EDUCATION[:\s]*\n(.*?)(?=\n(?:EXPERIENCE|SKILLS|PROJECTS|CERTIFICATIONS|LANGUAGES|$))',
+            text,
+            re.I | re.DOTALL | re.MULTILINE
         )
         
-        # University patterns
-        uni_pattern = re.compile(
-            r'([A-Za-z\s]+(?:university|college|institute|school|academy))',
-            re.I
-        )
+        if not edu_match:
+            # Fallback: Try alternative section names
+            edu_match = re.search(
+                r'(?:^|\n)(?:ACADEMIC|EDUCATIONAL)\s+(?:BACKGROUND|QUALIFICATIONS)[:\s]*\n(.*?)(?=\n(?:EXPERIENCE|SKILLS|$))',
+                text,
+                re.I | re.DOTALL | re.MULTILINE
+            )
         
-        degrees = degree_pattern.findall(text)
-        universities = uni_pattern.findall(text)
+        if not edu_match:
+            logger.warning("No education section found in resume")
+            return education
         
-        for i, degree in enumerate(degrees[:5]):
-            edu_entry = {
-                "degree": degree.strip()[:100],
-                "institution": universities[i].strip()[:100] if i < len(universities) else "",
-                "fieldOfStudy": degree.strip()[:100],
-            }
-            education.append(edu_entry)
+        edu_text = edu_match.group(1).strip()
+        lines = [l.strip() for l in edu_text.split('\n') if l.strip()]
         
-        return education
+        i = 0
+        while i < len(lines):
+            line = lines[i]
+            
+            # Skip lines that are NOT degree entries
+            if any(skip in line.lower() for skip in [
+                'relevant coursework', 'capstone project', 'course project',
+                'coursework:', 'thesis:', 'dissertation:', 'gpa:', 'grade:',
+                'activities:', 'honors:', 'awards:', 'achievements:',
+            ]):
+                i += 1
+                continue
+            
+            # Skip bullet points
+            if re.match(r'^[-•·∙○●▪▫■□★☆→⇒►▸]\s', line):
+                i += 1
+                continue
+            
+            # Identify degree line (contains degree keywords)
+            degree_match = re.search(
+                r'(B\.?S\.?c?\.?|B\.?A\.?|M\.?S\.?c?\.?|M\.?B\.?A\.?|Ph\.?D\.?|'
+                r'Bachelor[\'s]*|Master[\'s]*|Doctorate|Doctoral|Diploma|Certificate|Associate)\s+'
+                r'(?:of\s+|in\s+|degree\s+in\s+)?([A-Za-z\s,&]+)',
+                line,
+                re.I
+            )
+            
+            if degree_match:
+                degree_type = degree_match.group(1).strip()
+                field = degree_match.group(2).strip()
+                
+                # Clean field name (remove trailing dates, etc.)
+                field = re.sub(r'\s*[-–]\s*\d{4}', '', field).strip()
+                field = re.sub(r'\s*\(\d{4}\s*[-–]\s*\d{4}\)', '', field).strip()
+                
+                institution = None
+                start_date = None
+                end_date = None
+                grade = None
+                
+                # Look ahead for university/institution line
+                if i + 1 < len(lines):
+                    next_line = lines[i + 1]
+                    
+                    # University pattern
+                    if any(word in next_line.lower() for word in ['university', 'college', 'institute', 'school', 'academy']):
+                        # Extract institution name
+                        inst_match = re.search(
+                            r'([A-Za-z\s]+(?:University|College|Institute|School|Academy)[A-Za-z\s]*)',
+                            next_line,
+                            re.I
+                        )
+                        if inst_match:
+                            institution = inst_match.group(1).strip()
+                            # Check if location is on same line (e.g., "MIT | Cambridge, MA")
+                            if '|' not in institution:
+                                location_part = next_line.replace(institution, '').strip()
+                                if location_part.startswith('|') or location_part.startswith(','):
+                                    # Institution has location, use just the institution part
+                                    institution = institution.split('|')[0].strip()
+                            i += 1  # Consume university line
+                
+                # Check for dates
+                if i + 1 < len(lines):
+                    date_line = lines[i + 1]
+                    
+                    # Date pattern
+                    date_match = re.search(
+                        r'(\d{4})\s*[-–to]+\s*(\d{4}|present|current|expected\s+\d{4})',
+                        date_line,
+                        re.I
+                    )
+                    if date_match:
+                        start_date = date_match.group(1)
+                        end_str = date_match.group(2).strip()
+                        if 'expected' in end_str.lower():
+                            end_date = end_str
+                        elif end_str.lower() in ['present', 'current']:
+                            end_date = 'Present'
+                        else:
+                            end_date = end_str
+                        i += 1  # Consume date line
+                
+                # Check for grade/GPA
+                if i + 1 < len(lines):
+                    grade_line = lines[i + 1]
+                    grade_match = re.search(r'(?:gpa|grade|cgpa)[:\s]*([\d.]+)', grade_line, re.I)
+                    if grade_match:
+                        grade = grade_match.group(1)
+                        i += 1  # Consume grade line
+                
+                # Build full degree name
+                full_degree = f"{degree_type} {field}".strip()
+                
+                # Only add valid degree entries
+                if full_degree and len(full_degree) > 3:
+                    education.append({
+                        "degree": full_degree[:100],
+                        "institution": institution[:100] if institution else "",
+                        "fieldOfStudy": field[:100],
+                        "startDate": start_date,
+                        "endDate": end_date,
+                        "grade": grade,
+                    })
+            
+            i += 1
+        
+        logger.info(f"Extracted {len(education)} education entries")
+        return education[:5]  # Max 5 entries
     
     def _extract_certifications(self, text: str) -> List[Dict]:
         """Extract certifications"""
