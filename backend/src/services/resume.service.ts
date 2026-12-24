@@ -476,6 +476,19 @@ class ResumeParserService {
     const experiences: any[] = [];
     const lines = sectionText.split('\n').map(l => l.trim()).filter(l => l.length > 0);
     
+    // Common action verbs that start description sentences
+    const actionVerbs = [
+      'architected', 'architect', 'developed', 'develop', 'designed', 'design',
+      'implemented', 'implement', 'maintained', 'maintain', 'leveraged', 'leverage',
+      'gained', 'gain', 'assisted', 'assist', 'built', 'build', 'created', 'create',
+      'managed', 'manage', 'led', 'lead', 'coordinated', 'coordinate',
+      'established', 'establish', 'optimized', 'optimize', 'integrated', 'integrate',
+      'deployed', 'deploy', 'configured', 'configure', 'tested', 'test',
+      'collaborated', 'collaborate', 'worked', 'work', 'contributed', 'contribute',
+      'achieved', 'achieve', 'improved', 'improve', 'reduced', 'reduce',
+      'increased', 'increase', 'delivered', 'deliver', 'launched', 'launch',
+    ];
+    
     let i = 0;
     while (i < lines.length) {
       const line = lines[i];
@@ -496,7 +509,20 @@ class ResumeParserService {
         continue;
       }
       
-      // Identify potential job title line (not containing | or dates)
+      // Skip lines that look like descriptions, not titles
+      const isDescription = (
+        line.length > 60 ||  // Too long to be a title
+        line.endsWith('.') ||  // Ends with period (sentence)
+        line.endsWith(',') ||  // Ends with comma (list item)
+        actionVerbs.some(verb => line.toLowerCase().startsWith(verb))  // Starts with action verb
+      );
+      
+      if (isDescription) {
+        i++;
+        continue;
+      }
+      
+      // Identify potential job title line
       const hasDate = /(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s*\d{4}/i.test(line);
       const hasPipe = line.includes('|');
       const hasDash = /[–—]/.test(line);
@@ -525,6 +551,7 @@ class ResumeParserService {
         let startDate: string | undefined;
         let endDate: string | undefined;
         let isCurrent = false;
+        let hasCompanyOrDate = false;
         
         // Check next line for company/location (Company | Location or Company – Location)
         if (i + 1 < lines.length) {
@@ -534,16 +561,21 @@ class ResumeParserService {
             const parts = nextLine.split('|');
             company = parts[0].trim();
             location = parts.length > 1 ? parts[1].trim() : undefined;
+            hasCompanyOrDate = true;
             i++; // Consume company line
           } else if (/[–—]/.test(nextLine)) {
             const parts = nextLine.split(/[–—]/);
             company = parts[0].trim();
             location = parts.length > 1 ? parts[1].trim() : undefined;
+            hasCompanyOrDate = true;
             i++; // Consume company line
           } else if (!/(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|20\d{2})/i.test(nextLine)) {
-            // Next line doesn't look like a date, treat as company
-            company = nextLine.trim();
-            i++; // Consume company line
+            // Next line doesn't look like a date, might be company (if short and not a description)
+            if (nextLine.length <= 60 && !nextLine.endsWith('.')) {
+              company = nextLine.trim();
+              hasCompanyOrDate = true;
+              i++; // Consume company line
+            }
           }
         }
         
@@ -555,6 +587,7 @@ class ResumeParserService {
           );
           
           if (dateMatch) {
+            hasCompanyOrDate = true;
             const yearMatch = dateMatch[0].match(/\d{4}/);
             startDate = dateMatch[1] + (yearMatch ? ' ' + yearMatch[0] : '');
             const endPart = dateMatch[0].split(/-|–|to/i)[1]?.trim();
@@ -572,8 +605,8 @@ class ResumeParserService {
           }
         }
         
-        // Only add if we have a valid title
-        if (titleCandidate && titleCandidate.length > 2) {
+        // Only add if we have a valid title AND either company or date
+        if (titleCandidate && titleCandidate.length > 2 && hasCompanyOrDate) {
           experiences.push({
             title: titleCandidate.substring(0, 100),
             company: company?.substring(0, 100) || '',
@@ -600,14 +633,15 @@ class ResumeParserService {
     const education: any[] = [];
     
     // Find education section with flexible, case-insensitive matching
+    // Allow section header to be followed immediately by degree content
     const eduMatch = text.match(
-      /(?:^|\n)\s*(?:ACADEMIC\s+)?EDUCATION\b[^\n]*\n(.*?)(?=\n\s*(?:EXPERIENCE|SKILLS|PROJECTS|CERTIFICATIONS|LANGUAGES|$))/is
+      /(?:^|\n)\s*(?:ACADEMIC\s+)?EDUCATION\b[^\n]*(.*?)(?=\n\s*(?:EXPERIENCE|SKILLS|PROJECTS|CERTIFICATIONS|LANGUAGES|$))/is
     );
     
     if (!eduMatch) {
       // Try alternative section names
       const altMatch = text.match(
-        /(?:^|\n)\s*(?:ACADEMIC\s+BACKGROUND|EDUCATIONAL\s+BACKGROUND|QUALIFICATIONS)\b[^\n]*\n(.*?)(?=\n\s*(?:EXPERIENCE|SKILLS|$))/is
+        /(?:^|\n)\s*(?:ACADEMIC\s+BACKGROUND|EDUCATIONAL\s+BACKGROUND|QUALIFICATIONS)\b[^\n]*(.*?)(?=\n\s*(?:EXPERIENCE|SKILLS|$))/is
       );
       if (!altMatch) {
         logger.info('No education section found in resume');
