@@ -143,6 +143,10 @@ const parseResumeAsync = async (
         user.experience.map(e => `${e.title.toLowerCase()}_${e.company.toLowerCase()}`)
       );
 
+      // Track fallback usage
+      let titleFallbackCount = 0;
+      let companyFallbackCount = 0;
+
       // Helper function to safely parse dates
       const parseDate = (dateStr: string | undefined): Date | undefined => {
         if (!dateStr) return undefined;
@@ -163,9 +167,21 @@ const parseResumeAsync = async (
       };
 
       const newExperience = parsedData.experience
-        .filter(exp => exp.title && exp.company)
-        .filter(exp => !existingExperience.has(`${exp.title.toLowerCase()}_${exp.company.toLowerCase()}`))
+        // Don't filter out entries - apply fallbacks instead
         .map(exp => {
+          // Apply fallbacks for required fields FIRST
+          const title = (exp.title || 'Position').trim() || 'Position';
+          const company = (exp.company || 'Company Not Specified').trim() || 'Company Not Specified';
+          
+          if (!exp.title) {
+            titleFallbackCount++;
+            logger.warn(`Experience entry missing title, using fallback: ${JSON.stringify(exp)}`);
+          }
+          if (!exp.company) {
+            companyFallbackCount++;
+            logger.warn(`Experience entry missing company, using fallback: ${JSON.stringify(exp)}`);
+          }
+          
           const startDate = parseDate(exp.startDate);
           const endDate = parseDate(exp.endDate);
           
@@ -177,15 +193,24 @@ const parseResumeAsync = async (
                            ['present', 'current', 'now', 'ongoing'].includes(exp.endDate?.toLowerCase()?.trim() || '');
           
           return {
-            title: exp.title,
-            company: exp.company,
+            title: title,
+            company: company,
             location: exp.location || undefined,
             startDate: finalStartDate,
             endDate: isCurrent ? undefined : endDate,
             isCurrent: isCurrent,
             description: exp.description || undefined,
           };
+        })
+        // Now filter duplicates based on normalized values
+        .filter(exp => {
+          const key = `${exp.title.toLowerCase()}_${exp.company.toLowerCase()}`;
+          return !existingExperience.has(key);
         });
+
+      if (titleFallbackCount > 0 || companyFallbackCount > 0) {
+        logger.warn(`Used fallbacks: ${companyFallbackCount} companies, ${titleFallbackCount} titles`);
+      }
 
       if (newExperience.length > 0) {
         logger.info(`Adding ${newExperience.length} experience entries: ${newExperience.map(e => `${e.title} at ${e.company}`).join(', ')}`);
@@ -224,6 +249,10 @@ const parseResumeAsync = async (
       const existingEducation = new Set(
         user.education.map(e => `${e.degree.toLowerCase()}_${e.institution.toLowerCase()}`)
       );
+
+      // Track fallback usage
+      let institutionFallbackCount = 0;
+      let degreeFallbackCount = 0;
 
       // Helper function to normalize degree names
       const normalizeDegree = (degreeStr: string | undefined): string => {
@@ -313,10 +342,23 @@ const parseResumeAsync = async (
       };
 
       const newEducation = parsedData.education
-        .filter(edu => edu.degree && edu.institution) // Must have degree and institution
-        .filter(edu => !existingEducation.has(`${edu.degree.toLowerCase()}_${edu.institution.toLowerCase()}`))
+        // Don't filter out entries - apply fallbacks instead
         .map(edu => {
-          const normalizedDegree = normalizeDegree(edu.degree);
+          // Apply fallbacks for required fields FIRST
+          const rawDegree = edu.degree || 'Degree';
+          const rawInstitution = edu.institution || 'Institution Not Specified';
+          
+          if (!edu.degree) {
+            degreeFallbackCount++;
+            logger.warn(`Education entry missing degree, using fallback: ${JSON.stringify(edu)}`);
+          }
+          if (!edu.institution) {
+            institutionFallbackCount++;
+            logger.warn(`Education entry missing institution, using fallback: ${JSON.stringify(edu)}`);
+          }
+          
+          const normalizedDegree = normalizeDegree(rawDegree);
+          const finalInstitution = rawInstitution.trim() || 'Institution Not Specified';
           const startDate = parseEducationDate(edu.startDate);
           const endDate = parseEducationDate(edu.endDate);
           
@@ -324,18 +366,29 @@ const parseResumeAsync = async (
           const finalStartDate = startDate || new Date(Date.now() - 4 * 365 * 24 * 60 * 60 * 1000);
           
           // Normalize field of study - REQUIRED field
-          const finalFieldOfStudy = normalizeFieldOfStudy(edu.fieldOfStudy, edu.degree);
+          const finalFieldOfStudy = normalizeFieldOfStudy(edu.fieldOfStudy, rawDegree);
           
           return {
             degree: normalizedDegree,
-            institution: edu.institution.trim(),
+            institution: finalInstitution,
             fieldOfStudy: finalFieldOfStudy,
             startDate: finalStartDate,
             endDate: endDate,
             grade: edu.grade || undefined,
             description: undefined,
+            _rawDegree: rawDegree,
+            _rawInstitution: rawInstitution,
           };
+        })
+        // Now filter duplicates based on normalized values
+        .filter(edu => {
+          const key = `${edu.degree.toLowerCase()}_${edu.institution.toLowerCase()}`;
+          return !existingEducation.has(key);
         });
+      
+      if (institutionFallbackCount > 0 || degreeFallbackCount > 0) {
+        logger.warn(`Used fallbacks: ${institutionFallbackCount} institutions, ${degreeFallbackCount} degrees`);
+      }
 
       if (newEducation.length > 0) {
         logger.info(`Adding ${newEducation.length} education entries: ${newEducation.map(e => `${e.degree} in ${e.fieldOfStudy} from ${e.institution}`).join(', ')}`);
