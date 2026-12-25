@@ -182,4 +182,32 @@ router.post('/courses/for-skills', authenticate, authorize('jobseeker'), async (
   }
 });
 
+// Get full curated course catalog for Courses page (public access)
+router.get('/courses/catalog', async (_req: any, res, next): Promise<void> => {
+  try {
+    // Export all curated courses as a flat array with skill tags
+    const curatedCourses = [
+      { skill: 'Docker', title: 'Docker for Beginners', platform: 'freeCodeCamp', url: 'https://www.youtube.com/watch?v=fqMOX6JJhGo', description: 'Complete Docker tutorial covering containers, images, volumes, and Docker Compose.', duration: '3 hours', level: 'beginner' },
+      { skill: 'GraphQL', title: 'GraphQL with React: The Complete Developers Guide', platform: 'Udemy', url: 'https://www.udemy.com/course/graphql-with-react-course/', description: 'Build scalable APIs with GraphQL, Apollo Client, and React.', duration: '13 hours', level: 'intermediate' },
+      { skill: 'TypeScript', title: 'Understanding TypeScript', platform: 'Udemy', url: 'https://www.udemy.com/course/understanding-typescript/', description: 'Master TypeScript fundamentals, advanced types, decorators, and more.', duration: '15 hours', level: 'beginner' },
+      { skill: 'React', title: 'React - The Complete Guide 2024', platform: 'Udemy', url: 'https://www.udemy.com/course/react-the-complete-guide-incl-redux/', description: 'Master React with Hooks, Context, Redux, React Router, and Next.js.', duration: '48 hours', level: 'intermediate' },
+      { skill: 'Node.js', title: 'The Complete Node.js Developer Course', platform: 'Udemy', url: 'https://www.udemy.com/course/the-complete-nodejs-developer-course-2/', description: 'Learn Node.js by building real-world applications with Express, MongoDB, REST APIs.', duration: '35 hours', level: 'intermediate' },
+      { skill: 'MongoDB', title: 'MongoDB - The Complete Developer\'s Guide', platform: 'Udemy', url: 'https://www.udemy.com/course/mongodb-the-complete-developers-guide/', description: 'Master MongoDB from basics to advanced aggregation, sharding, and replication.', duration: '17 hours', level: 'intermediate' },
+      { skill: 'AWS', title: 'AWS Certified Developer Associate', platform: 'Coursera', url: 'https://www.coursera.org/learn/aws-certified-developer-associate', description: 'Prepare for AWS certification and learn core AWS services for developers.', duration: '4 weeks', level: 'intermediate' },
+      { skill: 'Python', title: 'Complete Python Bootcamp', platform: 'Udemy', url: 'https://www.udemy.com/course/complete-python-bootcamp/', description: 'Go from beginner to advanced Python developer with hands-on projects.', duration: '22 hours', level: 'beginner' },
+      { skill: 'JavaScript', title: 'JavaScript Algorithms and Data Structures', platform: 'freeCodeCamp', url: 'https://www.freecodecamp.org/learn/javascript-algorithms-and-data-structures/', description: 'Free comprehensive JavaScript course with interactive challenges.', duration: '300 hours', level: 'beginner' },
+      { skill: 'Kubernetes', title: 'Kubernetes for Developers', platform: 'Udemy', url: 'https://www.udemy.com/course/kubernetes-for-developers/', description: 'Learn Kubernetes architecture, deployments, services, and production patterns.', duration: '12 hours', level: 'advanced' },
+      { skill: 'Next.js', title: 'Next.js & React - The Complete Guide', platform: 'Udemy', url: 'https://www.udemy.com/course/nextjs-react-the-complete-guide/', description: 'Build production-ready apps with Next.js, React Server Components, and App Router.', duration: '20 hours', level: 'intermediate' },
+      { skill: 'Redux', title: 'Modern React with Redux', platform: 'Udemy', url: 'https://www.udemy.com/course/react-redux/', description: 'Master Redux state management, Redux Toolkit, and async logic with Redux Thunk.', duration: '25 hours', level: 'intermediate' },
+      { skill: 'PostgreSQL', title: 'The Complete SQL Bootcamp', platform: 'Udemy', url: 'https://www.udemy.com/course/the-complete-sql-bootcamp/', description: 'Master SQL and PostgreSQL with real-world database projects.', duration: '9 hours', level: 'beginner' },
+      { skill: 'Git', title: 'Git & GitHub - The Practical Guide', platform: 'Udemy', url: 'https://www.udemy.com/course/git-github-practical-guide/', description: 'Learn Git version control, branching, merging, and collaborative workflows.', duration: '7 hours', level: 'beginner' },
+      { skill: 'REST API', title: 'REST APIs with Node.js and Express', platform: 'Udemy', url: 'https://www.udemy.com/course/nodejs-api-tutorial/', description: 'Build secure, scalable REST APIs with authentication and best practices.', duration: '10 hours', level: 'intermediate' },
+    ];
+
+    ApiResponse.success(res, { courses: curatedCourses, total: curatedCourses.length });
+  } catch (error) { 
+    next(error); 
+  }
+});
+
 export default router;
