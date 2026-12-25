@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import {
   getAllUsers, banUser, unbanUser, verifyEmployer, rejectEmployer,
-  getAuditLogs, manageSkills, getPendingVerifications, deleteJob,
+  getAuditLogs, manageSkills, getSkills, getPendingVerifications, deleteJob,
 } from '../controllers/admin.controller';
 import { authenticate, authorize } from '../middleware/auth.middleware';
 import { auditLog } from '../middleware/audit.middleware';
@@ -18,6 +18,7 @@ router.get('/employers/pending', getPendingVerifications);
 router.patch('/employers/:id/verify', auditLog('verify_employer', 'employer'), verifyEmployer);
 router.patch('/employers/:id/reject', auditLog('reject_employer', 'employer'), rejectEmployer);
 router.get('/audit-logs', getAuditLogs);
+router.get('/skills', getSkills);
 router.post('/skills', manageSkills);
 router.delete('/jobs/:id', auditLog('delete_job', 'job'), deleteJob);
 

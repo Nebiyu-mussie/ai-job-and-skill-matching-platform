@@ -60,6 +60,7 @@ const AdminDashboard = lazy(() => import('@/pages/dashboard/admin/DashboardPage'
 const AdminUsersPage = lazy(() => import('@/pages/dashboard/admin/UsersPage'));
 const AdminEmployersPage = lazy(() => import('@/pages/dashboard/admin/EmployersPage'));
 const AdminJobsPage = lazy(() => import('@/pages/dashboard/admin/JobsPage'));
+const AdminCategoriesPage = lazy(() => import('@/pages/dashboard/admin/CategoriesPage'));
 const AdminAuditPage = lazy(() => import('@/pages/dashboard/admin/AuditPage'));
 
 const queryClient = new QueryClient({
@@ -139,6 +140,7 @@ export default function App() {
             <Route path="/admin/users" element={<SuspenseWrap><AdminUsersPage /></SuspenseWrap>} />
             <Route path="/admin/employers" element={<SuspenseWrap><AdminEmployersPage /></SuspenseWrap>} />
             <Route path="/admin/jobs" element={<SuspenseWrap><AdminJobsPage /></SuspenseWrap>} />
+            <Route path="/admin/categories" element={<SuspenseWrap><AdminCategoriesPage /></SuspenseWrap>} />
             <Route path="/admin/audit" element={<SuspenseWrap><AdminAuditPage /></SuspenseWrap>} />
           </Route>
 

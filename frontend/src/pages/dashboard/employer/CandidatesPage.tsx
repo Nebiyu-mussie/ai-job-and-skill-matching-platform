@@ -1,20 +1,23 @@
 import { useQuery } from '@tanstack/react-query';
 import api from '@/lib/api';
 import LoadingSpinner from '@/components/ui/LoadingSpinner';
-import { Search, Briefcase, MapPin, Star } from 'lucide-react';
+import { Search, Briefcase, MapPin, User as UserIcon, Mail } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 
 export default function CandidatesPage() {
   const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState('');
+  const [skillsFilter, setSkillsFilter] = useState('');
+  const [locationFilter, setLocationFilter] = useState('');
 
   const { data, isLoading } = useQuery({
-    queryKey: ['employer-applications', searchTerm, statusFilter],
+    queryKey: ['talent-pool', searchTerm, skillsFilter, locationFilter],
     queryFn: async () => {
-      const response = await api.get('/applications/employer', {
+      const response = await api.get('/users/candidates/search', {
         params: { 
-          status: statusFilter || undefined,
+          search: searchTerm || undefined,
+          skills: skillsFilter || undefined,
+          location: locationFilter || undefined,
           limit: 50,
         },
       });
@@ -22,169 +25,151 @@ export default function CandidatesPage() {
     },
   });
 
-  // Extract applications array with fallback
-  const applications = data?.data || [];
-  
-  // Filter by search term (client-side for now)
-  const filteredApplications = applications.filter((app: any) => {
-    if (!searchTerm) return true;
-    const searchLower = searchTerm.toLowerCase();
-    const applicant = app.applicant;
-    
-    // Search in name, headline, skills
-    const matchesName = `${applicant?.firstName} ${applicant?.lastName}`.toLowerCase().includes(searchLower);
-    const matchesHeadline = applicant?.headline?.toLowerCase().includes(searchLower);
-    const matchesSkills = applicant?.skills?.some((skill: any) => 
-      skill.name.toLowerCase().includes(searchLower)
-    );
-    
-    return matchesName || matchesHeadline || matchesSkills;
-  });
+  // Extract candidates array with fallback
+  const candidates = data?.data || [];
 
   if (isLoading) return <LoadingSpinner fullScreen />;
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold">Candidates</h1>
+        <h1 className="text-3xl font-bold">Talent Pool</h1>
         <p className="text-muted-foreground mt-1">
-          {data?.pagination?.total || 0} applicant{data?.pagination?.total !== 1 ? 's' : ''} found
+          Search and connect with {data?.pagination?.total || 0} qualified candidate{data?.pagination?.total !== 1 ? 's' : ''} in Ethiopia
         </p>
       </div>
 
-      <div className="flex gap-4">
-        <div className="relative flex-1">
+      <div className="grid md:grid-cols-3 gap-4">
+        <div className="relative md:col-span-2">
           <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
           <input
             type="text"
-            placeholder="Search by name, skills, or headline..."
-            className="w-full pl-10 pr-4 py-3 border rounded-lg"
+            placeholder="Search by name, title, or bio..."
+            className="input-field w-full pl-10"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
           />
         </div>
-        <select
-          className="px-4 py-3 border rounded-lg"
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-        >
-          <option value="">All Statuses</option>
-          <option value="pending">Pending</option>
-          <option value="reviewing">Reviewing</option>
-          <option value="shortlisted">Shortlisted</option>
-          <option value="interview">Interview</option>
-          <option value="rejected">Rejected</option>
-          <option value="accepted">Accepted</option>
-        </select>
+        <input
+          type="text"
+          placeholder="Filter by skills (comma-separated)"
+          className="input-field"
+          value={skillsFilter}
+          onChange={(e) => setSkillsFilter(e.target.value)}
+        />
+        <input
+          type="text"
+          placeholder="Location (e.g., Addis Ababa)"
+          className="input-field md:col-span-2"
+          value={locationFilter}
+          onChange={(e) => setLocationFilter(e.target.value)}
+        />
       </div>
 
-      {filteredApplications.length === 0 ? (
+      {candidates.length === 0 ? (
         <div className="text-center py-12 border-2 border-dashed rounded-lg">
-          <Briefcase className="mx-auto h-12 w-12 text-gray-400 mb-4" />
+          <UserIcon className="mx-auto h-12 w-12 text-gray-400 mb-4" />
           <h3 className="text-lg font-semibold mb-2">
-            {searchTerm || statusFilter ? 'No matching candidates found' : 'No candidates yet'}
+            {searchTerm || skillsFilter || locationFilter ? 'No matching candidates found' : 'No candidates available'}
           </h3>
           <p className="text-muted-foreground mb-4">
-            {searchTerm || statusFilter 
+            {searchTerm || skillsFilter || locationFilter 
               ? 'Try adjusting your search or filters'
-              : 'Candidates will appear here when they apply to your job postings'}
+              : 'The talent pool will show qualified job seekers with parsed resumes'}
           </p>
         </div>
       ) : (
-        <div className="grid md:grid-cols-2 gap-4">
-          {filteredApplications.map((application: any) => {
-            const candidate = application.applicant;
-            if (!candidate) return null;
+        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {candidates.map((candidate: any) => {
+            const totalExperience = candidate.experience?.length || 0;
+            const totalEducation = candidate.education?.length || 0;
             
             return (
-              <Link
-                key={application._id}
-                to={`/employer/applications/${application._id}`}
-                className="border rounded-lg p-6 hover:shadow-lg transition hover:border-primary"
+              <div
+                key={candidate._id}
+                className="card p-6 hover:shadow-lg transition hover:border-primary"
               >
-                <div className="flex items-start gap-4">
-                  <div className="relative">
-                    <div className="relative w-16 h-16 rounded-full overflow-hidden flex-shrink-0 bg-gray-200 flex items-center justify-center">
-                      {candidate.profileImage ? (
-                        <img 
-                          src={candidate.profileImage} 
-                          alt="" 
-                          className="w-full h-full object-cover" 
-                        />
-                      ) : (
-                        <span className="text-2xl font-bold">
-                          {candidate.firstName?.[0]}{candidate.lastName?.[0]}
-                        </span>
-                      )}
-                    </div>
-                    {application.isStarred && (
-                      <Star className="absolute -top-1 -right-1 h-5 w-5 fill-yellow-400 text-yellow-400" />
+                <div className="flex items-start gap-4 mb-4">
+                  <div className="relative w-16 h-16 rounded-full overflow-hidden flex-shrink-0 bg-gray-200 flex items-center justify-center">
+                    {candidate.profileImage ? (
+                      <img 
+                        src={candidate.profileImage} 
+                        alt="" 
+                        className="w-full h-full object-cover" 
+                      />
+                    ) : (
+                      <span className="text-2xl font-bold text-gray-600">
+                        {candidate.firstName?.[0]}{candidate.lastName?.[0]}
+                      </span>
                     )}
                   </div>
                   
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-start justify-between gap-2 mb-1">
-                      <h3 className="text-lg font-semibold truncate">
-                        {candidate.firstName} {candidate.lastName}
-                      </h3>
-                      {application.matchScore != null && (
-                        <span className={`text-sm font-semibold px-2 py-1 rounded ${
-                          application.matchScore >= 80 
-                            ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400'
-                            : application.matchScore >= 60
-                            ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400'
-                            : 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-400'
-                        }`}>
-                          {application.matchScore}%
-                        </span>
-                      )}
-                    </div>
-                    
-                    <p className="text-sm text-muted-foreground mb-2 truncate">
+                    <h3 className="text-lg font-semibold truncate">
+                      {candidate.firstName} {candidate.lastName}
+                    </h3>
+                    <p className="text-sm text-muted-foreground truncate">
                       {candidate.headline || 'Job Seeker'}
                     </p>
-                    
-                    {application.job && (
-                      <div className="flex items-center gap-1 text-xs text-muted-foreground mb-2">
-                        <Briefcase className="h-3 w-3" />
-                        <span className="truncate">{application.job.title}</span>
+                    {candidate.location?.city && (
+                      <div className="flex items-center gap-1 text-xs text-muted-foreground mt-1">
+                        <MapPin className="h-3 w-3" />
+                        <span>{candidate.location.city}</span>
                       </div>
                     )}
-                    
-                    <div className="flex flex-wrap gap-1 mb-2">
-                      {candidate.skills?.slice(0, 4).map((skill: any, idx: number) => (
-                        <span 
-                          key={idx} 
-                          className="text-xs bg-secondary px-2 py-1 rounded"
-                        >
-                          {skill.name}
-                        </span>
-                      ))}
-                      {candidate.skills?.length > 4 && (
-                        <span className="text-xs text-muted-foreground px-2 py-1">
-                          +{candidate.skills.length - 4} more
-                        </span>
-                      )}
-                    </div>
-                    
-                    <div className="flex items-center justify-between text-xs text-muted-foreground">
-                      <span className={`px-2 py-1 rounded capitalize ${
-                        application.status === 'pending' ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400' :
-                        application.status === 'shortlisted' ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400' :
-                        application.status === 'interview' ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' :
-                        application.status === 'accepted' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400' :
-                        application.status === 'rejected' ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' :
-                        'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-400'
-                      }`}>
-                        {application.status}
-                      </span>
-                      <span>
-                        Applied {new Date(application.appliedAt).toLocaleDateString()}
-                      </span>
-                    </div>
                   </div>
                 </div>
-              </Link>
+                
+                {candidate.bio && (
+                  <p className="text-sm text-muted-foreground mb-3 line-clamp-2">
+                    {candidate.bio}
+                  </p>
+                )}
+                
+                <div className="flex gap-4 text-xs text-muted-foreground mb-3">
+                  <span>
+                    <strong>{totalExperience}</strong> role{totalExperience !== 1 ? 's' : ''}
+                  </span>
+                  <span>
+                    <strong>{totalEducation}</strong> degree{totalEducation !== 1 ? 's' : ''}
+                  </span>
+                  <span>
+                    <strong>{candidate.skills?.length || 0}</strong> skill{candidate.skills?.length !== 1 ? 's' : ''}
+                  </span>
+                </div>
+                
+                <div className="flex flex-wrap gap-1 mb-4">
+                  {candidate.skills?.slice(0, 5).map((skill: any, idx: number) => (
+                    <span 
+                      key={idx} 
+                      className="text-xs bg-secondary px-2 py-1 rounded"
+                    >
+                      {skill.name}
+                    </span>
+                  ))}
+                  {candidate.skills?.length > 5 && (
+                    <span className="text-xs text-muted-foreground px-2 py-1">
+                      +{candidate.skills.length - 5}
+                    </span>
+                  )}
+                </div>
+                
+                <div className="flex gap-2">
+                  <Link
+                    to={`/profile/${candidate._id}`}
+                    className="btn-secondary text-xs flex-1 py-2"
+                  >
+                    View Profile
+                  </Link>
+                  <Link
+                    to={`/employer/messages?userId=${candidate._id}`}
+                    className="btn-primary text-xs flex items-center gap-1 px-3 py-2"
+                  >
+                    <Mail className="h-3 w-3" />
+                    Message
+                  </Link>
+                </div>
+              </div>
             );
           })}
         </div>

@@ -210,6 +210,39 @@ return;
   }
 };
 
+export const getSkills = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    if (!req.user || req.user.role !== 'admin') throw ApiError.forbidden();
+
+    const { page, limit, skip } = getPaginationParams(req.query);
+    const { search, category, isActive } = req.query;
+
+    const filter: any = {};
+    if (search) {
+      filter.$or = [
+        { name: { $regex: search, $options: 'i' } },
+        { category: { $regex: search, $options: 'i' } },
+      ];
+    }
+    if (category) filter.category = category;
+    if (isActive !== undefined) filter.isActive = isActive === 'true';
+
+    const [skills, total] = await Promise.all([
+      Skill.find(filter)
+        .sort({ name: 1 })
+        .skip(skip)
+        .limit(limit)
+        .select('name slug category isActive demandScore jobCount userCount createdAt')
+        .lean(),
+      Skill.countDocuments(filter),
+    ]);
+
+    ApiResponse.paginated(res, skills, buildPaginationMeta(total, page, limit));
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const getPendingVerifications = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
     if (!req.user || req.user.role !== 'admin') throw ApiError.forbidden();

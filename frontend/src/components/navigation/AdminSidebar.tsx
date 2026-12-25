@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Users, Building2, Briefcase, ScrollText, LogOut, Home, X } from 'lucide-react';
+import { LayoutDashboard, Users, Building2, Briefcase, ScrollText, LogOut, Home, X, FolderTree } from 'lucide-react';
 import { useUIStore } from '@/store/uiStore';
 import { useAuth } from '@/hooks/useAuth';
 import { cn } from '@/lib/utils';
@@ -10,6 +10,7 @@ const adminLinks = [
   { href: '/admin/users', label: 'Users', icon: Users },
   { href: '/admin/employers', label: 'Employers', icon: Building2 },
   { href: '/admin/jobs', label: 'Jobs', icon: Briefcase },
+  { href: '/admin/categories', label: 'Categories & Skills', icon: FolderTree },
   { href: '/admin/audit', label: 'Audit Logs', icon: ScrollText },
 ];
 

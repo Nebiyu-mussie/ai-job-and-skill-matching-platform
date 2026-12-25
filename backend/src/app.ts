@@ -31,6 +31,7 @@ import analyticsRoutes from './routes/analytics.routes';
 import adminRoutes from './routes/admin.routes';
 import bookmarkRoutes from './routes/bookmark.routes';
 import courseRoutes from './routes/course.routes';
+import categoryRoutes from './routes/category.routes';
 
 const app: Application = express();
 
@@ -200,6 +201,7 @@ app.use(`/api/${apiVersion}/analytics`, analyticsRoutes);
 app.use(`/api/${apiVersion}/admin`, adminRoutes);
 app.use(`/api/${apiVersion}/bookmarks`, bookmarkRoutes);
 app.use(`/api/${apiVersion}/courses`, courseRoutes);
+app.use(`/api/${apiVersion}/categories`, categoryRoutes);
 
 // 404 Handler
 app.use(notFound);
