@@ -19,9 +19,13 @@ export const createJob = async (req: AuthRequest, res: Response, next: NextFunct
 
     const employer = await Employer.findOne({ user: req.user._id });
     if (!employer) throw ApiError.notFound('Employer profile not found');
-    if (!employer.isVerified && employer.subscriptionPlan === 'free') {
-      // Allow unverified employers to post but mark as pending
+    
+    // Block rejected employers from posting jobs
+    if (employer.verificationStatus === 'rejected') {
+      throw ApiError.forbidden('Your company verification was rejected. Please update your profile or contact support before posting jobs.');
     }
+    
+    // Keep existing limit checks: 3 for pending, 10 for verified
     if (employer.activeJobCount >= employer.jobPostLimit) {
       throw ApiError.forbidden(`Job post limit reached (${employer.jobPostLimit}). Please upgrade your plan.`);
     }

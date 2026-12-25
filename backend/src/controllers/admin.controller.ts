@@ -98,8 +98,10 @@ export const verifyEmployer = async (req: AuthRequest, res: Response, next: Next
       req.params.id,
       {
         isVerified: true,
+        verificationStatus: 'verified',
         verifiedAt: new Date(),
         verifiedBy: req.user._id,
+        rejectionReason: undefined,
         jobPostLimit: 10,
       },
       { new: true }
@@ -129,7 +131,11 @@ export const rejectEmployer = async (req: AuthRequest, res: Response, next: Next
     const { reason } = req.body;
     const employer = await Employer.findByIdAndUpdate(
       req.params.id,
-      { isVerified: false },
+      { 
+        isVerified: false,
+        verificationStatus: 'rejected',
+        rejectionReason: reason || 'Verification requirements not met',
+      },
       { new: true }
     );
 
@@ -139,7 +145,7 @@ export const rejectEmployer = async (req: AuthRequest, res: Response, next: Next
       recipientId: employer.user.toString(),
       type: 'system',
       title: 'Verification Request Update',
-      message: `Your verification request was not approved. Reason: ${reason}`,
+      message: `Your verification request was not approved. Reason: ${reason || 'Verification requirements not met'}`,
       priority: 'high',
     });
 

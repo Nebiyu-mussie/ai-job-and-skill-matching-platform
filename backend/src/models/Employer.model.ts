@@ -30,8 +30,10 @@ export interface IEmployer extends Document {
   contactEmail: string;
   contactPhone?: string;
   isVerified: boolean;
+  verificationStatus: 'pending' | 'verified' | 'rejected';
   verifiedAt?: Date;
   verifiedBy?: mongoose.Types.ObjectId;
+  rejectionReason?: string;
   verificationDocuments: Array<{
     type: string;
     url: string;
@@ -111,8 +113,14 @@ const EmployerSchema = new Schema<IEmployer>(
     },
     contactPhone: String,
     isVerified: { type: Boolean, default: false },
+    verificationStatus: {
+      type: String,
+      enum: ['pending', 'verified', 'rejected'],
+      default: 'pending',
+    },
     verifiedAt: Date,
     verifiedBy: { type: Schema.Types.ObjectId, ref: 'User' },
+    rejectionReason: String,
     verificationDocuments: [
       {
         type: { type: String },

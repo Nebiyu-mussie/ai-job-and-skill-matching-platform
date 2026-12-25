@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import api from '@/lib/api';
 import toast from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
+import { AlertCircle, Briefcase } from 'lucide-react';
 
 export default function PostJobPage() {
   const navigate = useNavigate();
@@ -20,6 +21,16 @@ export default function PostJobPage() {
     requiredSkills: '',
     requirements: '',
     responsibilities: '',
+  });
+
+  // Fetch employer profile for quota and verification status
+  const { data: employerProfile } = useQuery({
+    queryKey: ['employer-profile'],
+    queryFn: async () => {
+      const response = await api.get('/employers/profile');
+      return response.data.data.employer;
+    },
+    staleTime: 5 * 60 * 1000,
   });
 
   const postJobMutation = useMutation({
@@ -203,6 +214,44 @@ export default function PostJobPage() {
   return (
     <div className="max-w-3xl mx-auto p-6">
       <h1 className="text-3xl font-bold mb-6">Post a New Job</h1>
+
+      {/* Quota Indicator */}
+      {employerProfile && (
+        <div className="mb-6 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4 flex items-center gap-3">
+          <Briefcase className="w-5 h-5 text-blue-600 dark:text-blue-400 flex-shrink-0" />
+          <p className="text-sm text-blue-900 dark:text-blue-100">
+            <span className="font-semibold">Active Jobs:</span> {employerProfile.activeJobCount || 0} / {employerProfile.jobPostLimit || 3}
+          </p>
+        </div>
+      )}
+
+      {/* Rejection Alert */}
+      {employerProfile?.verificationStatus === 'rejected' && (
+        <div className="mb-6 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-4 flex items-start gap-3">
+          <AlertCircle className="w-5 h-5 text-red-600 dark:text-red-400 mt-0.5 flex-shrink-0" />
+          <div className="flex-1">
+            <p className="font-semibold text-red-900 dark:text-red-100">Cannot Post Jobs</p>
+            <p className="text-sm text-red-700 dark:text-red-300 mt-1">
+              Your company verification was rejected. Reason: {employerProfile.rejectionReason || 'Verification requirements not met'}. 
+              Please update your profile or contact support.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Quota Exceeded Alert */}
+      {employerProfile && employerProfile.activeJobCount >= employerProfile.jobPostLimit && (
+        <div className="mb-6 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg p-4 flex items-start gap-3">
+          <AlertCircle className="w-5 h-5 text-amber-600 dark:text-amber-400 mt-0.5 flex-shrink-0" />
+          <div className="flex-1">
+            <p className="font-semibold text-amber-900 dark:text-amber-100">Job Post Limit Reached</p>
+            <p className="text-sm text-amber-700 dark:text-amber-300 mt-1">
+              You have reached your job posting limit ({employerProfile.jobPostLimit} jobs). 
+              {employerProfile.verificationStatus !== 'verified' && ' Get verified to increase your limit to 10 jobs.'}
+            </p>
+          </div>
+        </div>
+      )}
 
       <form onSubmit={handleSubmit} className="space-y-6 bg-white border rounded-lg p-6 shadow-sm">
         <div>
@@ -402,7 +451,11 @@ export default function PostJobPage() {
           </button>
           <button
             type="submit"
-            disabled={postJobMutation.isPending}
+            disabled={
+              postJobMutation.isPending || 
+              employerProfile?.verificationStatus === 'rejected' ||
+              (employerProfile && employerProfile.activeJobCount >= employerProfile.jobPostLimit)
+            }
             className="flex-1 bg-primary text-white py-3 rounded-lg hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed font-medium"
           >
             {postJobMutation.isPending ? 'Posting...' : 'Post Job'}

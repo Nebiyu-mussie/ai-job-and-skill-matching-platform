@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { useEffect } from 'react';
 import api from '@/lib/api';
-import { Briefcase, Users, FileText, TrendingUp, AlertCircle, LogIn } from 'lucide-react';
+import { Briefcase, Users, FileText, TrendingUp, AlertCircle, LogIn, CheckCircle, Clock, XCircle } from 'lucide-react';
 import LoadingSpinner from '@/components/ui/LoadingSpinner';
 import { useAuthStore } from '@/store/authStore';
 
@@ -38,6 +38,16 @@ export default function EmployerDashboard() {
     refetchOnWindowFocus: false,
     // Set a stale time to avoid unnecessary refetches
     staleTime: 5 * 60 * 1000, // 5 minutes
+  });
+
+  // Fetch employer profile for verification status
+  const { data: employerProfile } = useQuery({
+    queryKey: ['employer-profile'],
+    queryFn: async () => {
+      const response = await api.get('/employers/profile');
+      return response.data.data.employer;
+    },
+    staleTime: 5 * 60 * 1000,
   });
 
   // Handle auth errors by redirecting to login
@@ -136,9 +146,60 @@ export default function EmployerDashboard() {
       }))
     : [];
 
+  // Determine verification status (fallback to isVerified for older records)
+  const verificationStatus = employerProfile?.verificationStatus || (employerProfile?.isVerified ? 'verified' : 'pending');
+  const rejectionReason = employerProfile?.rejectionReason;
+
+  // Render verification status banner
+  const renderVerificationBanner = () => {
+    if (verificationStatus === 'verified') {
+      return (
+        <div className="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg p-4 flex items-start gap-3">
+          <CheckCircle className="w-5 h-5 text-green-600 dark:text-green-400 mt-0.5 flex-shrink-0" />
+          <div className="flex-1">
+            <p className="font-semibold text-green-900 dark:text-green-100">Verified Employer</p>
+            <p className="text-sm text-green-700 dark:text-green-300 mt-1">
+              Your company is verified. You can post up to 10 jobs.
+            </p>
+          </div>
+        </div>
+      );
+    }
+
+    if (verificationStatus === 'rejected') {
+      return (
+        <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-4 flex items-start gap-3">
+          <XCircle className="w-5 h-5 text-red-600 dark:text-red-400 mt-0.5 flex-shrink-0" />
+          <div className="flex-1">
+            <p className="font-semibold text-red-900 dark:text-red-100">Verification Not Approved</p>
+            <p className="text-sm text-red-700 dark:text-red-300 mt-1">
+              Reason: {rejectionReason || 'Verification requirements not met'}. Please update your company profile or contact support.
+            </p>
+          </div>
+        </div>
+      );
+    }
+
+    // Default: pending
+    return (
+      <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg p-4 flex items-start gap-3">
+        <Clock className="w-5 h-5 text-amber-600 dark:text-amber-400 mt-0.5 flex-shrink-0" />
+        <div className="flex-1">
+          <p className="font-semibold text-amber-900 dark:text-amber-100">Pending Verification</p>
+          <p className="text-sm text-amber-700 dark:text-amber-300 mt-1">
+            You can post up to 3 jobs now. Once verified by an admin, your limit increases to 10 jobs.
+          </p>
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div className="space-y-8">
       <h1 className="text-3xl font-bold">Employer Dashboard</h1>
+
+      {/* Verification Status Banner */}
+      {employerProfile && renderVerificationBanner()}
 
       <div className="grid md:grid-cols-4 gap-6">
         {statCards.map((stat, idx) => (
