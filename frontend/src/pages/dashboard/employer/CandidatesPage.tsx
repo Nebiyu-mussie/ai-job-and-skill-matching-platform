@@ -1,14 +1,34 @@
 import { useQuery } from '@tanstack/react-query';
 import api from '@/lib/api';
 import LoadingSpinner from '@/components/ui/LoadingSpinner';
-import { Search, Briefcase, MapPin, User as UserIcon, Mail } from 'lucide-react';
-import { useState } from 'react';
+import { Search, Briefcase, MapPin, User as UserIcon, Mail, X, GraduationCap, Calendar } from 'lucide-react';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 
 export default function CandidatesPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [skillsFilter, setSkillsFilter] = useState('');
   const [locationFilter, setLocationFilter] = useState('');
+  const [selectedCandidate, setSelectedCandidate] = useState<any>(null);
+
+  // Handle Escape key to close modal
+  useEffect(() => {
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setSelectedCandidate(null);
+      }
+    };
+
+    if (selectedCandidate) {
+      document.addEventListener('keydown', handleEscape);
+      document.body.style.overflow = 'hidden';
+    }
+
+    return () => {
+      document.removeEventListener('keydown', handleEscape);
+      document.body.style.overflow = 'unset';
+    };
+  }, [selectedCandidate]);
 
   const { data, isLoading } = useQuery({
     queryKey: ['talent-pool', searchTerm, skillsFilter, locationFilter],
@@ -155,12 +175,12 @@ export default function CandidatesPage() {
                 </div>
                 
                 <div className="flex gap-2">
-                  <Link
-                    to={`/profile/${candidate._id}`}
+                  <button
+                    onClick={() => setSelectedCandidate(candidate)}
                     className="btn-secondary text-xs flex-1 py-2"
                   >
                     View Profile
-                  </Link>
+                  </button>
                   <Link
                     to={`/employer/messages?userId=${candidate._id}`}
                     className="btn-primary text-xs flex items-center gap-1 px-3 py-2"
@@ -172,6 +192,171 @@ export default function CandidatesPage() {
               </div>
             );
           })}
+        </div>
+      )}
+
+      {/* Candidate Profile Modal */}
+      {selectedCandidate && (
+        <div
+          className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
+          onClick={() => setSelectedCandidate(null)}
+        >
+          <div
+            className="bg-white dark:bg-gray-800 rounded-lg max-w-3xl w-full max-h-[90vh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Modal Header */}
+            <div className="sticky top-0 bg-white dark:bg-gray-800 border-b border-border p-6 flex items-start justify-between">
+              <div className="flex items-start gap-4 flex-1">
+                <div className="relative w-20 h-20 rounded-full overflow-hidden flex-shrink-0 bg-gray-200 flex items-center justify-center">
+                  {selectedCandidate.profileImage ? (
+                    <img 
+                      src={selectedCandidate.profileImage} 
+                      alt="" 
+                      className="w-full h-full object-cover" 
+                    />
+                  ) : (
+                    <span className="text-3xl font-bold text-gray-600">
+                      {selectedCandidate.firstName?.[0]}{selectedCandidate.lastName?.[0]}
+                    </span>
+                  )}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <h2 className="text-2xl font-bold">
+                    {selectedCandidate.firstName} {selectedCandidate.lastName}
+                  </h2>
+                  <p className="text-muted-foreground">
+                    {selectedCandidate.headline || 'Job Seeker'}
+                  </p>
+                  {selectedCandidate.location?.city && (
+                    <div className="flex items-center gap-1 text-sm text-muted-foreground mt-1">
+                      <MapPin className="h-4 w-4" />
+                      <span>{selectedCandidate.location.city}</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+              <button
+                onClick={() => setSelectedCandidate(null)}
+                className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {/* Modal Content */}
+            <div className="p-6 space-y-6">
+              {/* Bio */}
+              {selectedCandidate.bio && (
+                <div>
+                  <h3 className="font-semibold text-lg mb-2">About</h3>
+                  <p className="text-muted-foreground whitespace-pre-wrap">{selectedCandidate.bio}</p>
+                </div>
+              )}
+
+              {/* Skills */}
+              {selectedCandidate.skills && selectedCandidate.skills.length > 0 && (
+                <div>
+                  <h3 className="font-semibold text-lg mb-3">Skills</h3>
+                  <div className="flex flex-wrap gap-2">
+                    {selectedCandidate.skills.map((skill: any, idx: number) => (
+                      <span 
+                        key={idx} 
+                        className="bg-primary/10 text-primary px-3 py-1.5 rounded-full text-sm font-medium"
+                      >
+                        {skill.name}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Work Experience */}
+              {selectedCandidate.experience && selectedCandidate.experience.length > 0 && (
+                <div>
+                  <h3 className="font-semibold text-lg mb-3">Work Experience</h3>
+                  <div className="space-y-4">
+                    {selectedCandidate.experience.map((exp: any, idx: number) => (
+                      <div key={idx} className="flex gap-3 pb-4 border-b border-border last:border-0">
+                        <div className="flex-shrink-0 w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center">
+                          <Briefcase className="h-5 w-5 text-primary" />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <h4 className="font-semibold">{exp.role || exp.title || 'Position'}</h4>
+                          <p className="text-muted-foreground">{exp.company || 'Company'}</p>
+                          {(exp.startDate || exp.duration) && (
+                            <div className="flex items-center gap-1 text-sm text-muted-foreground mt-1">
+                              <Calendar className="h-3 w-3" />
+                              <span>
+                                {exp.startDate ? new Date(exp.startDate).getFullYear() : ''}{' '}
+                                {exp.endDate ? `- ${new Date(exp.endDate).getFullYear()}` : ''}
+                                {exp.duration ? exp.duration : ''}
+                              </span>
+                            </div>
+                          )}
+                          {exp.description && (
+                            <p className="text-sm text-muted-foreground mt-2 whitespace-pre-wrap">
+                              {exp.description}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Education */}
+              {selectedCandidate.education && selectedCandidate.education.length > 0 && (
+                <div>
+                  <h3 className="font-semibold text-lg mb-3">Education</h3>
+                  <div className="space-y-4">
+                    {selectedCandidate.education.map((edu: any, idx: number) => (
+                      <div key={idx} className="flex gap-3 pb-4 border-b border-border last:border-0">
+                        <div className="flex-shrink-0 w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center">
+                          <GraduationCap className="h-5 w-5 text-primary" />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <h4 className="font-semibold">{edu.degree || 'Degree'}</h4>
+                          <p className="text-muted-foreground">{edu.institution || edu.school || 'Institution'}</p>
+                          {(edu.year || edu.graduationDate) && (
+                            <div className="flex items-center gap-1 text-sm text-muted-foreground mt-1">
+                              <Calendar className="h-3 w-3" />
+                              <span>
+                                {edu.year || (edu.graduationDate ? new Date(edu.graduationDate).getFullYear() : '')}
+                              </span>
+                            </div>
+                          )}
+                          {edu.description && (
+                            <p className="text-sm text-muted-foreground mt-2 whitespace-pre-wrap">
+                              {edu.description}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Modal Footer */}
+            <div className="sticky bottom-0 bg-white dark:bg-gray-800 border-t border-border p-6 flex gap-3">
+              <Link
+                to={`/employer/messages?userId=${selectedCandidate._id}`}
+                className="btn-primary flex-1 flex items-center justify-center gap-2"
+              >
+                <Mail className="h-4 w-4" />
+                Message Candidate
+              </Link>
+              <button
+                onClick={() => setSelectedCandidate(null)}
+                className="btn-secondary px-6"
+              >
+                Close
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>
