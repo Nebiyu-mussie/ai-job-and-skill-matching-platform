@@ -191,17 +191,50 @@ export const manageSkills = async (req: AuthRequest, res: Response, next: NextFu
     const { action } = req.body;
 
     if (action === 'create') {
-      const skill = await Skill.create(req.body.skill);
-     ApiResponse.created(res, { skill }, 'Skill created');
-return;
+      const { name, category } = req.body.skill || req.body;
+      if (!name || !category) {
+        throw ApiError.badRequest('Skill name and category are required');
+      }
+      
+      const skill = await Skill.create({
+        name: name.trim(),
+        category: category.trim(),
+        slug: name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+        isActive: true,
+        aliases: [],
+        demandScore: 0,
+        jobCount: 0,
+        userCount: 0,
+      });
+      
+      ApiResponse.created(res, { skill }, 'Skill created');
+      return;
     } else if (action === 'update') {
-      const skill = await Skill.findByIdAndUpdate(req.body.skillId, req.body.updates, { new: true });
-   ApiResponse.success(res, { skill }, 'Skill updated');
-return;
+      const { skillId, updates } = req.body;
+      if (!skillId) {
+        throw ApiError.badRequest('Skill ID is required');
+      }
+      
+      const skill = await Skill.findByIdAndUpdate(skillId, updates, { new: true });
+      if (!skill) {
+        throw ApiError.notFound('Skill not found');
+      }
+      
+      ApiResponse.success(res, { skill }, 'Skill updated');
+      return;
     } else if (action === 'delete') {
-      await Skill.findByIdAndUpdate(req.body.skillId, { isActive: false });
-     ApiResponse.success(res, null, 'Skill deactivated');
-return;
+      const { skillId } = req.body;
+      if (!skillId) {
+        throw ApiError.badRequest('Skill ID is required');
+      }
+      
+      const skill = await Skill.findByIdAndUpdate(skillId, { isActive: false }, { new: true });
+      if (!skill) {
+        throw ApiError.notFound('Skill not found');
+      }
+      
+      ApiResponse.success(res, { skill }, 'Skill deactivated');
+      return;
     }
 
     throw ApiError.badRequest('Invalid action');
@@ -213,6 +246,48 @@ return;
 export const getSkills = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
     if (!req.user || req.user.role !== 'admin') throw ApiError.forbidden();
+
+    // Auto-seed with 20 diverse Ethiopian-market skills if collection has ≤1 document
+    const skillCount = await Skill.countDocuments();
+    if (skillCount <= 1) {
+      const seedSkills = [
+        { name: 'JavaScript', category: 'Technology & IT' },
+        { name: 'Python', category: 'Technology & IT' },
+        { name: 'React', category: 'Technology & IT' },
+        { name: 'Node.js', category: 'Technology & IT' },
+        { name: 'Data Analysis', category: 'Technology & IT' },
+        { name: 'Financial Modeling', category: 'Finance & Accounting' },
+        { name: 'Accounting', category: 'Finance & Accounting' },
+        { name: 'Project Management', category: 'Management & Consulting' },
+        { name: 'Digital Marketing', category: 'Marketing & Sales' },
+        { name: 'Supply Chain Management', category: 'Operations & Logistics' },
+        { name: 'Human Resources', category: 'Human Resources' },
+        { name: 'Civil Engineering', category: 'Engineering' },
+        { name: 'Electrical Engineering', category: 'Engineering' },
+        { name: 'Healthcare & Nursing', category: 'Healthcare & Medical' },
+        { name: 'Customer Service', category: 'Customer Service & Support' },
+        { name: 'Business Communication', category: 'Business & Administration' },
+        { name: 'Leadership', category: 'Management & Consulting' },
+        { name: 'Microsoft Excel', category: 'Technology & IT' },
+        { name: 'Sales Strategy', category: 'Marketing & Sales' },
+        { name: 'Legal Compliance', category: 'Legal & Compliance' },
+      ];
+
+      await Skill.insertMany(
+        seedSkills.map((skill) => ({
+          ...skill,
+          slug: skill.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+          isActive: true,
+          aliases: [],
+          demandScore: 0,
+          jobCount: 0,
+          userCount: 0,
+        })),
+        { ordered: false }
+      ).catch(() => {
+        // Ignore duplicate key errors during seeding
+      });
+    }
 
     const { page, limit, skip } = getPaginationParams(req.query);
     const { search, category, isActive } = req.query;

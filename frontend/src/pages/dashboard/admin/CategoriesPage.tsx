@@ -14,6 +14,11 @@ export default function CategoriesPage() {
   const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null);
   const [editingCategoryName, setEditingCategoryName] = useState('');
 
+  // Skills state
+  const [isAddingSkill, setIsAddingSkill] = useState(false);
+  const [newSkillName, setNewSkillName] = useState('');
+  const [newSkillCategory, setNewSkillCategory] = useState('');
+
   const queryClient = useQueryClient();
 
   // Fetch categories
@@ -99,6 +104,65 @@ export default function CategoriesPage() {
     },
   });
 
+  // Create skill mutation
+  const createSkillMutation = useMutation({
+    mutationFn: async ({ name, category }: { name: string; category: string }) => {
+      const response = await api.post('/admin/skills', {
+        action: 'create',
+        name,
+        category,
+      });
+      return response.data;
+    },
+    onSuccess: () => {
+      toast.success('Skill created successfully');
+      queryClient.invalidateQueries({ queryKey: ['admin-skills'] });
+      setIsAddingSkill(false);
+      setNewSkillName('');
+      setNewSkillCategory('');
+    },
+    onError: (error: any) => {
+      toast.error(error?.response?.data?.message || 'Failed to create skill');
+    },
+  });
+
+  // Toggle skill active status
+  const toggleSkillMutation = useMutation({
+    mutationFn: async ({ id, isActive }: { id: string; isActive: boolean }) => {
+      const response = await api.post('/admin/skills', {
+        action: 'update',
+        skillId: id,
+        updates: { isActive },
+      });
+      return response.data;
+    },
+    onSuccess: () => {
+      toast.success('Skill status updated');
+      queryClient.invalidateQueries({ queryKey: ['admin-skills'] });
+    },
+    onError: (error: any) => {
+      toast.error(error?.response?.data?.message || 'Failed to update skill status');
+    },
+  });
+
+  // Delete (deactivate) skill
+  const deleteSkillMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const response = await api.post('/admin/skills', {
+        action: 'delete',
+        skillId: id,
+      });
+      return response.data;
+    },
+    onSuccess: () => {
+      toast.success('Skill deactivated');
+      queryClient.invalidateQueries({ queryKey: ['admin-skills'] });
+    },
+    onError: (error: any) => {
+      toast.error(error?.response?.data?.message || 'Failed to deactivate skill');
+    },
+  });
+
   const handleCreateCategory = () => {
     if (!newCategoryName.trim()) {
       toast.error('Category name is required');
@@ -113,6 +177,21 @@ export default function CategoriesPage() {
       return;
     }
     updateCategoryMutation.mutate({ id, name: editingCategoryName.trim() });
+  };
+
+  const handleCreateSkill = () => {
+    if (!newSkillName.trim()) {
+      toast.error('Skill name is required');
+      return;
+    }
+    if (!newSkillCategory.trim()) {
+      toast.error('Category is required');
+      return;
+    }
+    createSkillMutation.mutate({
+      name: newSkillName.trim(),
+      category: newSkillCategory.trim(),
+    });
   };
 
   const categories = categoriesData?.categories || [];
@@ -310,12 +389,65 @@ export default function CategoriesPage() {
       {/* Skills Tab */}
       {activeTab === 'skills' && (
         <div className="space-y-4">
-          <div className="card p-4 bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800">
-            <p className="text-sm text-blue-900 dark:text-blue-200">
-              <strong>Note:</strong> Skills are automatically extracted from resumes and job
-              postings. Contact your system administrator to add custom skills manually.
+          <div className="card p-4 bg-muted/50 border-border">
+            <p className="text-sm text-muted-foreground">
+              Manage standardized skills used across resume parsing, job postings, and AI matching.
             </p>
           </div>
+
+          {/* Add Skill Form */}
+          {!isAddingSkill ? (
+            <button
+              onClick={() => setIsAddingSkill(true)}
+              className="btn-primary flex items-center gap-2"
+            >
+              <Plus className="h-4 w-4" />
+              Add Skill
+            </button>
+          ) : (
+            <div className="card p-4 flex items-center gap-3">
+              <input
+                type="text"
+                placeholder="Skill name (e.g., Python)"
+                className="input-field flex-1"
+                value={newSkillName}
+                onChange={(e) => setNewSkillName(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handleCreateSkill()}
+                autoFocus
+              />
+              <select
+                className="input-field w-64"
+                value={newSkillCategory}
+                onChange={(e) => setNewSkillCategory(e.target.value)}
+              >
+                <option value="">Select category...</option>
+                {categories
+                  .filter((c: any) => c.isActive)
+                  .map((category: any) => (
+                    <option key={category._id} value={category.name}>
+                      {category.name}
+                    </option>
+                  ))}
+              </select>
+              <button
+                onClick={handleCreateSkill}
+                disabled={createSkillMutation.isPending}
+                className="btn-primary px-4 py-2"
+              >
+                <Check className="h-4 w-4" />
+              </button>
+              <button
+                onClick={() => {
+                  setIsAddingSkill(false);
+                  setNewSkillName('');
+                  setNewSkillCategory('');
+                }}
+                className="btn-secondary px-4 py-2"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          )}
 
           {/* Skills List */}
           <div className="card">
@@ -328,14 +460,14 @@ export default function CategoriesPage() {
                     <th className="text-center p-4 font-medium">Jobs</th>
                     <th className="text-center p-4 font-medium">Users</th>
                     <th className="text-center p-4 font-medium">Status</th>
+                    <th className="text-right p-4 font-medium">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
                   {skills.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="p-8 text-center text-muted-foreground">
-                        No skills found. Skills will appear as they are extracted from resumes and
-                        job postings.
+                      <td colSpan={6} className="p-8 text-center text-muted-foreground">
+                        No skills found. Add your first skill above.
                       </td>
                     </tr>
                   ) : (
@@ -355,6 +487,43 @@ export default function CategoriesPage() {
                           >
                             {skill.isActive ? 'Active' : 'Inactive'}
                           </span>
+                        </td>
+                        <td className="p-4">
+                          <div className="flex items-center justify-end gap-2">
+                            <button
+                              onClick={() =>
+                                toggleSkillMutation.mutate({
+                                  id: skill._id,
+                                  isActive: !skill.isActive,
+                                })
+                              }
+                              className={`px-3 py-1 rounded text-sm font-medium transition ${
+                                skill.isActive
+                                  ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400 hover:bg-emerald-200'
+                                  : 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-400 hover:bg-gray-200'
+                              }`}
+                              title={skill.isActive ? 'Deactivate' : 'Activate'}
+                            >
+                              {skill.isActive ? 'Active' : 'Inactive'}
+                            </button>
+                            {skill.isActive && (
+                              <button
+                                onClick={() => {
+                                  if (
+                                    confirm(
+                                      `Deactivate "${skill.name}"? This will hide it from the system.`
+                                    )
+                                  ) {
+                                    deleteSkillMutation.mutate(skill._id);
+                                  }
+                                }}
+                                className="p-2 hover:bg-red-50 dark:hover:bg-red-900/20 text-red-600 dark:text-red-400 rounded transition"
+                                title="Deactivate"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     ))
