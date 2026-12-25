@@ -12,6 +12,7 @@ import { AuthGuard } from '@/components/guards/AuthGuard';
 import { RoleGuard } from '@/components/guards/RoleGuard';
 import LoadingSpinner from '@/components/ui/LoadingSpinner';
 import NotFoundPage from '@/pages/NotFoundPage';
+import ErrorBoundary from '@/components/common/ErrorBoundary';
 
 // Lazy imports
 const LoginPage = lazy(() => import('@/pages/auth/LoginPage'));
@@ -84,7 +85,8 @@ export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <Router>
-        <Routes>
+        <ErrorBoundary>
+          <Routes>
           <Route element={<PublicLayout />}>
             <Route path="/" element={<SuspenseWrap><LandingPage /></SuspenseWrap>} />
             <Route path="/jobs" element={<SuspenseWrap><JobsPage /></SuspenseWrap>} />
@@ -142,6 +144,7 @@ export default function App() {
 
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
+        </ErrorBoundary>
       </Router>
 
       <Toaster

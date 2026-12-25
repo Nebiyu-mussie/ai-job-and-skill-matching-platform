@@ -247,7 +247,7 @@ export const sendMessage = async (req: AuthRequest, res: Response, next: NextFun
       });
 
       if (!conversation) {
-        throw ApiError.notFound('Conversation not found or access denied');
+        throw ApiError.forbidden('Not authorized to message in this conversation');
       }
 
       // Find the recipient (the other participant)
@@ -322,6 +322,7 @@ export const sendMessage = async (req: AuthRequest, res: Response, next: NextFun
 
     // Create notification for recipient
     const { notificationService } = require('../services/notification.service');
+    const { emitToUser } = require('../config/socket');
     const messagePreview = text.length > 100 ? text.substring(0, 100) + '...' : text;
     
     // Determine notification link based on recipient role
@@ -343,6 +344,16 @@ export const sendMessage = async (req: AuthRequest, res: Response, next: NextFun
       },
       priority: 'normal',
       channel: 'in_app', // Only in-app notification for messages
+    });
+
+    // Emit real-time message event to recipient
+    emitToUser(recipientUserId.toString(), 'new_message', {
+      _id: message._id,
+      conversationId: conversation._id,
+      senderId: senderId.toString(),
+      senderName,
+      text: message.text,
+      createdAt: message.createdAt,
     });
 
     // Populate sender details for response
