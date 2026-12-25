@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Menu, X, Bell, Briefcase, Building2, BookOpen, User, LogOut, LayoutDashboard, Sun, Moon } from 'lucide-react';
+import { Menu, X, Bell, Briefcase, Building2, User, LogOut, LayoutDashboard, Sun, Moon } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import { useUIStore } from '@/store/uiStore';
 import { useAuth } from '@/hooks/useAuth';
@@ -10,7 +10,6 @@ import { cn, getInitials } from '@/lib/utils';
 const navLinks = [
   { href: '/jobs', label: 'Find Jobs', icon: Briefcase },
   { href: '/companies', label: 'Companies', icon: Building2 },
-  { href: '/courses', label: 'Courses', icon: BookOpen },
 ];
 
 export default function Navbar() {
