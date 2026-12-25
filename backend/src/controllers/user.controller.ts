@@ -221,7 +221,8 @@ export const searchCandidates = async (req: AuthRequest, res: Response, next: Ne
     const { page, limit, skip } = getPaginationParams(req.query);
     const { search, skills, location, minExperience } = req.query;
 
-    const filter: any = { role: 'jobseeker', isActive: true };
+    // Query all jobseekers who are not banned (isActive may be undefined for some users)
+    const filter: any = { role: 'jobseeker', isBanned: { $ne: true } };
 
     if (search) {
       filter.$or = [

@@ -13,7 +13,7 @@ export default function CandidatesPage() {
   const { data, isLoading } = useQuery({
     queryKey: ['talent-pool', searchTerm, skillsFilter, locationFilter],
     queryFn: async () => {
-      const response = await api.get('/users/candidates/search', {
+      const response = await api.get('/users/search', {
         params: { 
           search: searchTerm || undefined,
           skills: skillsFilter || undefined,
