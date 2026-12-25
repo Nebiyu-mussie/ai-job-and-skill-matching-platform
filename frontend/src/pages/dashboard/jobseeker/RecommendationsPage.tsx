@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import api from '@/lib/api';
 import SkeletonCard from '@/components/ui/SkeletonCard';
-import { Briefcase, TrendingUp, ArrowRight } from 'lucide-react';
+import { Briefcase, ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import RecommendedJobCard from '@/components/jobs/RecommendedJobCard';
 
@@ -10,14 +10,6 @@ export default function RecommendationsPage() {
     queryKey: ['recommendations', 'jobs'],
     queryFn: async () => {
       const response = await api.get('/recommendations/jobs');
-      return response.data.data;
-    },
-  });
-
-  const { data: careerData } = useQuery({
-    queryKey: ['recommendations', 'career-paths'],
-    queryFn: async () => {
-      const response = await api.get('/recommendations/career-paths');
       return response.data.data;
     },
   });
@@ -35,7 +27,7 @@ export default function RecommendationsPage() {
       <div>
         <h1 className="text-3xl font-bold mb-2">Personalized Recommendations</h1>
         <p className="text-muted-foreground">
-          Top high-match jobs and career paths tailored to your profile
+          Top high-match jobs tailored to your profile
         </p>
       </div>
 
@@ -81,61 +73,6 @@ export default function RecommendationsPage() {
             <p className="text-sm text-muted-foreground mt-1">Complete your profile to get personalized suggestions!</p>
           </div>
         )}
-      </section>
-
-      {/* Career Paths */}
-      <section>
-        <div className="flex items-center gap-2 mb-4">
-          <TrendingUp className="h-6 w-6 text-primary" />
-          <h2 className="text-2xl font-semibold">Career Path Suggestions</h2>
-        </div>
-        <div className="grid md:grid-cols-2 gap-4">
-          {Array.isArray(careerData?.careerPaths) && careerData.careerPaths.length > 0 ? (
-            careerData.careerPaths.map((path: any, idx: number) => (
-              <div key={idx} className="border rounded-lg p-6">
-                <h3 className="text-xl font-semibold mb-2">{path?.title || 'Career Path'}</h3>
-                <div className="space-y-2 mb-4">
-                  <p className="text-sm">
-                    <span className="font-medium">Current Fit:</span> {path?.currentFit || 0}%
-                  </p>
-                  <p className="text-sm">
-                    <span className="font-medium">Timeline:</span> {path?.timeline || 'N/A'}
-                  </p>
-                  <p className="text-sm">
-                    <span className="font-medium">Avg Salary:</span> ${(path?.averageSalary || 0).toLocaleString()}
-                  </p>
-                </div>
-                {Array.isArray(path?.requiredSkills) && path.requiredSkills.length > 0 && (
-                  <div className="mb-3">
-                    <p className="text-sm font-medium mb-2">Required Skills:</p>
-                    <div className="flex flex-wrap gap-2">
-                      {path.requiredSkills.map((skill: string, i: number) => (
-                        <span key={i} className="text-xs bg-secondary px-2 py-1 rounded">
-                          {skill || 'Skill'}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                )}
-                {Array.isArray(path?.steps) && path.steps.length > 0 && (
-                  <div>
-                    <p className="text-sm font-medium mb-2">Next Steps:</p>
-                    <ul className="text-sm space-y-1 list-disc list-inside">
-                      {path.steps.slice(0, 3).map((step: string, i: number) => (
-                        <li key={i}>{step || 'Step'}</li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-              </div>
-            ))
-          ) : (
-            <div className="col-span-2 border-2 border-dashed rounded-lg p-8 text-center">
-              <TrendingUp className="h-12 w-12 text-muted-foreground mx-auto mb-3" />
-              <p className="text-muted-foreground">No career path suggestions available yet.</p>
-            </div>
-          )}
-        </div>
       </section>
     </div>
   );
