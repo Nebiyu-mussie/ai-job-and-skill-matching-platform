@@ -4,6 +4,7 @@ import { ApiResponse } from '../utils/ApiResponse';
 import { ApiError } from '../utils/ApiError';
 import { setRefreshTokenCookie, clearRefreshTokenCookie } from '../utils/jwt';
 import { AuthRequest } from '../middleware/auth.middleware';
+import { AuditLog } from '../models/AuditLog.model';
 
 export const register = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
@@ -51,6 +52,22 @@ export const login = async (req: Request, res: Response, next: NextFunction): Pr
 
     const { user, tokens } = await authService.login({ email, password, device });
     setRefreshTokenCookie(res, tokens.refreshToken);
+
+    // Create audit log for successful login
+    await AuditLog.create({
+      user: user._id,
+      action: 'login',
+      resource: 'auth',
+      details: { email, device },
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent'],
+      method: req.method,
+      path: req.path,
+      statusCode: 200,
+      level: 'info',
+    }).catch(() => {
+      // Audit log failures should not break login
+    });
 
     const userData = user.toObject() as any;
     delete userData.password;

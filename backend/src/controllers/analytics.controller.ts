@@ -53,7 +53,7 @@ export const getAdminAnalytics = async (req: AuthRequest, res: Response, next: N
       Application.countDocuments({ createdAt: { $gte: last7Days } }),
       MatchResult.countDocuments(),
       MatchResult.aggregate([
-        { $group: { _id: null, avgScore: { $avg: '$matchScore' } } },
+        { $group: { _id: null, avgScore: { $avg: '$overallScore' } } },
       ]).then((result) => Math.round(result[0]?.avgScore || 0)),
       mongoose.connection.db?.stats(),
       User.aggregate([

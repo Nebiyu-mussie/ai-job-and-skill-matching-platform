@@ -4,6 +4,7 @@ import {
   getAuditLogs, manageSkills, getPendingVerifications, deleteJob,
 } from '../controllers/admin.controller';
 import { authenticate, authorize } from '../middleware/auth.middleware';
+import { auditLog } from '../middleware/audit.middleware';
 
 const router = Router();
 
@@ -11,13 +12,13 @@ const router = Router();
 router.use(authenticate, authorize('admin'));
 
 router.get('/users', getAllUsers);
-router.patch('/users/:id/ban', banUser);
-router.patch('/users/:id/unban', unbanUser);
+router.patch('/users/:id/ban', auditLog('ban_user', 'user'), banUser);
+router.patch('/users/:id/unban', auditLog('unban_user', 'user'), unbanUser);
 router.get('/employers/pending', getPendingVerifications);
-router.patch('/employers/:id/verify', verifyEmployer);
-router.patch('/employers/:id/reject', rejectEmployer);
+router.patch('/employers/:id/verify', auditLog('verify_employer', 'employer'), verifyEmployer);
+router.patch('/employers/:id/reject', auditLog('reject_employer', 'employer'), rejectEmployer);
 router.get('/audit-logs', getAuditLogs);
 router.post('/skills', manageSkills);
-router.delete('/jobs/:id', deleteJob);
+router.delete('/jobs/:id', auditLog('delete_job', 'job'), deleteJob);
 
 export default router;
