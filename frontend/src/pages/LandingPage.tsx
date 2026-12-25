@@ -70,8 +70,8 @@ export default function LandingPage() {
               transition={{ delay: 0.2 }}
               className="text-lg sm:text-xl text-muted-foreground mb-10 max-w-2xl mx-auto leading-relaxed"
             >
-              Upload your resume, get an AI match score, and discover jobs tailored to your skills.
-              Built for Ethiopia's growing tech ecosystem.
+              Upload your resume, get an AI match score, and discover jobs across all industries tailored to your skills.
+              Built for Ethiopia's growing economy.
             </motion.p>
 
             {/* CTAs */}

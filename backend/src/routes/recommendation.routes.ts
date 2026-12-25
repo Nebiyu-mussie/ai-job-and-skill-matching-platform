@@ -187,6 +187,7 @@ router.get('/courses/catalog', async (_req: any, res, next): Promise<void> => {
   try {
     // Export all curated courses as a flat array with skill tags
     const curatedCourses = [
+      // Tech Courses
       { skill: 'Docker', title: 'Docker for Beginners', platform: 'freeCodeCamp', url: 'https://www.youtube.com/watch?v=fqMOX6JJhGo', description: 'Complete Docker tutorial covering containers, images, volumes, and Docker Compose.', duration: '3 hours', level: 'beginner' },
       { skill: 'GraphQL', title: 'GraphQL with React: The Complete Developers Guide', platform: 'Udemy', url: 'https://www.udemy.com/course/graphql-with-react-course/', description: 'Build scalable APIs with GraphQL, Apollo Client, and React.', duration: '13 hours', level: 'intermediate' },
       { skill: 'TypeScript', title: 'Understanding TypeScript', platform: 'Udemy', url: 'https://www.udemy.com/course/understanding-typescript/', description: 'Master TypeScript fundamentals, advanced types, decorators, and more.', duration: '15 hours', level: 'beginner' },
@@ -202,6 +203,16 @@ router.get('/courses/catalog', async (_req: any, res, next): Promise<void> => {
       { skill: 'PostgreSQL', title: 'The Complete SQL Bootcamp', platform: 'Udemy', url: 'https://www.udemy.com/course/the-complete-sql-bootcamp/', description: 'Master SQL and PostgreSQL with real-world database projects.', duration: '9 hours', level: 'beginner' },
       { skill: 'Git', title: 'Git & GitHub - The Practical Guide', platform: 'Udemy', url: 'https://www.udemy.com/course/git-github-practical-guide/', description: 'Learn Git version control, branching, merging, and collaborative workflows.', duration: '7 hours', level: 'beginner' },
       { skill: 'REST API', title: 'REST APIs with Node.js and Express', platform: 'Udemy', url: 'https://www.udemy.com/course/nodejs-api-tutorial/', description: 'Build secure, scalable REST APIs with authentication and best practices.', duration: '10 hours', level: 'intermediate' },
+      
+      // Non-Tech Courses for Broader Industries
+      { skill: 'Financial Modeling', title: 'Financial Modeling & Valuation in Excel', platform: 'Udemy', url: 'https://www.udemy.com/course/complete-financial-analyst-course/', description: 'Master financial modeling, valuation, budgeting, and forecasting using Excel. Essential for banking and finance professionals.', duration: '16 hours', level: 'intermediate' },
+      { skill: 'Project Management', title: 'Project Management Fundamentals', platform: 'Coursera', url: 'https://www.coursera.org/learn/project-management-basics', description: 'Learn project planning, execution, monitoring, and control. Covers Agile, Waterfall, and hybrid methodologies.', duration: '4 weeks', level: 'beginner' },
+      { skill: 'Digital Marketing', title: 'Digital Marketing Specialization', platform: 'Coursera', url: 'https://www.coursera.org/specializations/digital-marketing', description: 'Comprehensive digital marketing training covering SEO, social media, analytics, and content marketing strategies.', duration: '6 months', level: 'beginner' },
+      { skill: 'Supply Chain', title: 'Supply Chain Fundamentals', platform: 'edX', url: 'https://www.edx.org/learn/supply-chain-management', description: 'Understand supply chain operations, logistics, inventory management, and procurement strategies for global markets.', duration: '6 weeks', level: 'intermediate' },
+      { skill: 'Human Resources', title: 'Human Resource Management: HR for People Managers', platform: 'Coursera', url: 'https://www.coursera.org/learn/hr-management-people-managers', description: 'Learn recruitment, performance management, employee development, and HR best practices.', duration: '4 weeks', level: 'beginner' },
+      { skill: 'Business Communication', title: 'Business Communication Skills', platform: 'Udemy', url: 'https://www.udemy.com/course/business-communication-skills/', description: 'Master professional communication, presentation skills, email etiquette, and leadership communication.', duration: '8 hours', level: 'beginner' },
+      { skill: 'Data Analysis', title: 'Excel Skills for Business Specialization', platform: 'Coursera', url: 'https://www.coursera.org/specializations/excel', description: 'Advanced Excel training covering pivot tables, formulas, macros, and data visualization for business analysis.', duration: '6 months', level: 'intermediate' },
+      { skill: 'Leadership', title: 'Inspirational Leadership: Leading with Sense', platform: 'Coursera', url: 'https://www.coursera.org/learn/inspirational-leadership', description: 'Develop leadership skills, emotional intelligence, team motivation, and strategic decision-making.', duration: '4 weeks', level: 'intermediate' },
     ];
 
     ApiResponse.success(res, { courses: curatedCourses, total: curatedCourses.length });
