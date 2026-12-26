@@ -4,6 +4,7 @@ import LoadingSpinner from '@/components/ui/LoadingSpinner';
 import { Users, Briefcase, Building2, TrendingUp, Activity, Database, CheckCircle, Clock } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { formatDistanceToNow } from 'date-fns';
+import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend, BarChart, Bar, XAxis, YAxis, CartesianGrid } from 'recharts';
 
 export default function AdminDashboard() {
   const { data, isLoading } = useQuery({
@@ -96,6 +97,160 @@ export default function AdminDashboard() {
             <p className="text-xs text-muted-foreground">{stat.change}</p>
           </motion.div>
         ))}
+      </div>
+
+      {/* Visual Charts */}
+      <div className="grid lg:grid-cols-2 gap-6">
+        {/* User Breakdown Donut Chart */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.2 }}
+          className="border border-border rounded-xl p-6 bg-card"
+        >
+          <h2 className="text-xl font-semibold text-foreground mb-6">User Breakdown</h2>
+          <ResponsiveContainer width="100%" height={300}>
+            <PieChart>
+              <Pie
+                data={[
+                  { 
+                    name: 'Job Seekers', 
+                    value: data?.users?.byRole?.jobseeker || 0,
+                    color: '#6366f1'
+                  },
+                  { 
+                    name: 'Employers', 
+                    value: data?.users?.byRole?.employer || 0,
+                    color: '#10b981'
+                  },
+                  { 
+                    name: 'Admins', 
+                    value: data?.users?.byRole?.admin || 0,
+                    color: '#f59e0b'
+                  }
+                ]}
+                cx="50%"
+                cy="50%"
+                innerRadius={60}
+                outerRadius={100}
+                paddingAngle={2}
+                dataKey="value"
+                label={({ name, value }) => `${name}: ${value}`}
+                labelLine={{ stroke: 'currentColor', strokeWidth: 1 }}
+              >
+                {[
+                  { name: 'Job Seekers', value: data?.users?.byRole?.jobseeker || 0, color: '#6366f1' },
+                  { name: 'Employers', value: data?.users?.byRole?.employer || 0, color: '#10b981' },
+                  { name: 'Admins', value: data?.users?.byRole?.admin || 0, color: '#f59e0b' }
+                ].map((entry, index) => (
+                  <Cell key={`cell-${index}`} fill={entry.color} />
+                ))}
+              </Pie>
+              <Tooltip 
+                contentStyle={{ 
+                  backgroundColor: 'hsl(var(--card))', 
+                  border: '1px solid hsl(var(--border))',
+                  borderRadius: '8px',
+                  color: 'hsl(var(--foreground))'
+                }}
+              />
+              <Legend 
+                verticalAlign="bottom" 
+                height={36}
+                iconType="circle"
+              />
+            </PieChart>
+          </ResponsiveContainer>
+          <div className="mt-4 pt-4 border-t border-border">
+            <div className="flex items-center justify-between text-sm">
+              <span className="text-muted-foreground">Verified Employers</span>
+              <span className="font-semibold text-green-600">
+                {(data?.employers?.total || 0) - (data?.employers?.pending || 0)}
+              </span>
+            </div>
+            <div className="flex items-center justify-between text-sm mt-2">
+              <span className="text-muted-foreground">Pending Verification</span>
+              <span className="font-semibold text-orange-600">
+                {data?.employers?.pending || 0}
+              </span>
+            </div>
+          </div>
+        </motion.div>
+
+        {/* Platform Activity Bar Chart */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.3 }}
+          className="border border-border rounded-xl p-6 bg-card"
+        >
+          <h2 className="text-xl font-semibold text-foreground mb-6">Platform Activity</h2>
+          <ResponsiveContainer width="100%" height={300}>
+            <BarChart
+              data={[
+                { name: 'Users', value: data?.users?.total || 0, color: '#6366f1' },
+                { name: 'Employers', value: data?.employers?.total || 0, color: '#10b981' },
+                { name: 'Jobs', value: data?.jobs?.total || 0, color: '#8b5cf6' },
+                { name: 'Applications', value: data?.applications?.total || 0, color: '#f59e0b' }
+              ]}
+              margin={{ top: 20, right: 30, left: 0, bottom: 20 }}
+            >
+              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+              <XAxis 
+                dataKey="name" 
+                stroke="hsl(var(--muted-foreground))"
+                tick={{ fill: 'hsl(var(--muted-foreground))' }}
+              />
+              <YAxis 
+                stroke="hsl(var(--muted-foreground))"
+                tick={{ fill: 'hsl(var(--muted-foreground))' }}
+              />
+              <Tooltip 
+                contentStyle={{ 
+                  backgroundColor: 'hsl(var(--card))', 
+                  border: '1px solid hsl(var(--border))',
+                  borderRadius: '8px',
+                  color: 'hsl(var(--foreground))'
+                }}
+                cursor={{ fill: 'hsl(var(--accent))' }}
+              />
+              <Bar 
+                dataKey="value" 
+                fill="#6366f1"
+                radius={[8, 8, 0, 0]}
+              >
+                {[
+                  { name: 'Users', value: data?.users?.total || 0, color: '#6366f1' },
+                  { name: 'Employers', value: data?.employers?.total || 0, color: '#10b981' },
+                  { name: 'Jobs', value: data?.jobs?.total || 0, color: '#8b5cf6' },
+                  { name: 'Applications', value: data?.applications?.total || 0, color: '#f59e0b' }
+                ].map((entry, index) => (
+                  <Cell key={`cell-${index}`} fill={entry.color} />
+                ))}
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
+          <div className="mt-4 pt-4 border-t border-border">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="flex items-center gap-2">
+                <div className="w-3 h-3 rounded-full bg-[#6366f1]"></div>
+                <span className="text-xs text-muted-foreground">Active Users</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="w-3 h-3 rounded-full bg-[#10b981]"></div>
+                <span className="text-xs text-muted-foreground">Verified Employers</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="w-3 h-3 rounded-full bg-[#8b5cf6]"></div>
+                <span className="text-xs text-muted-foreground">Posted Jobs</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="w-3 h-3 rounded-full bg-[#f59e0b]"></div>
+                <span className="text-xs text-muted-foreground">Job Applications</span>
+              </div>
+            </div>
+          </div>
+        </motion.div>
       </div>
 
       {/* Database Health & Activity */}
