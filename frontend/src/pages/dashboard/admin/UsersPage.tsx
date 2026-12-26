@@ -183,69 +183,117 @@ export default function AdminUsersPage() {
         </div>
       </div>
 
-      {/* Users List */}
+      {/* Users Data Table */}
       {users.length === 0 ? (
         <div className="text-center py-12 text-muted-foreground">
           No users found matching your criteria.
         </div>
       ) : (
-        <div className="space-y-4">
-          {users.map((user: any) => (
-            <div key={user._id} className="border border-border rounded-lg p-4 sm:p-6 hover:shadow-lg transition bg-card">
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                <div className="flex items-center gap-4">
-                  <div className="relative w-12 h-12 rounded-full overflow-hidden flex-shrink-0 bg-gradient-to-br from-brand-500 to-purple-600 flex items-center justify-center text-white">
-                    {user.profileImage ? (
-                      <img src={user.profileImage} alt="" className="w-full h-full object-cover" />
-                    ) : (
-                      <span className="text-xl font-bold">{user.firstName?.[0]?.toUpperCase()}</span>
-                    )}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <h3 className="font-semibold text-foreground truncate">{user.firstName} {user.lastName}</h3>
-                    <p className="text-sm text-muted-foreground truncate">{user.email}</p>
-                    <div className="flex items-center gap-2 mt-1 flex-wrap">
-                      <span className="text-xs bg-brand-100 text-brand-700 px-2 py-1 rounded capitalize">
+        <div className="bg-white dark:bg-gray-800 rounded-xl border border-border overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead className="bg-slate-50 dark:bg-gray-700/50">
+                <tr>
+                  <th className="py-3 px-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    User
+                  </th>
+                  <th className="py-3 px-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Role
+                  </th>
+                  <th className="py-3 px-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Status
+                  </th>
+                  <th className="py-3 px-4 text-right text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Actions
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {users.map((user: any, idx: number) => (
+                  <tr 
+                    key={user._id} 
+                    className={`hover:bg-slate-50/80 dark:hover:bg-gray-700/30 transition ${
+                      idx !== users.length - 1 ? 'border-b border-border' : ''
+                    }`}
+                  >
+                    {/* User Column */}
+                    <td className="py-3 px-4">
+                      <div className="flex items-center gap-3">
+                        <div className="relative w-10 h-10 rounded-full overflow-hidden flex-shrink-0 bg-gradient-to-br from-brand-500 to-purple-600 flex items-center justify-center text-white">
+                          {user.profileImage ? (
+                            <img src={user.profileImage} alt="" className="w-full h-full object-cover" />
+                          ) : (
+                            <span className="text-sm font-bold">{user.firstName?.[0]?.toUpperCase()}</span>
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="font-medium text-sm text-foreground truncate">
+                            {user.firstName} {user.lastName}
+                          </p>
+                          <p className="text-xs text-muted-foreground truncate">{user.email}</p>
+                        </div>
+                      </div>
+                    </td>
+
+                    {/* Role Column */}
+                    <td className="py-3 px-4">
+                      <span className="inline-flex items-center text-xs bg-brand-100 dark:bg-brand-900/30 text-brand-700 dark:text-brand-400 px-2.5 py-1 rounded-full font-medium capitalize">
                         {user.role}
                       </span>
-                      {user.isEmailVerified && (
-                        <span className="text-xs bg-green-100 text-green-700 px-2 py-1 rounded">Verified</span>
-                      )}
-                      {user.isBanned && (
-                        <span className="text-xs bg-red-100 text-red-700 px-2 py-1 rounded">Banned</span>
-                      )}
-                      {!user.isActive && (
-                        <span className="text-xs bg-gray-100 text-gray-700 px-2 py-1 rounded">Inactive</span>
-                      )}
-                    </div>
-                  </div>
-                </div>
-                <div className="flex gap-2 sm:flex-shrink-0">
-                  <button
-                    onClick={() => setSelectedUser(user)}
-                    className="p-2 border border-border rounded-lg hover:bg-accent transition"
-                    title="View details"
-                  >
-                    <Eye className="h-5 w-5 text-primary" />
-                  </button>
-                  {user.role !== 'admin' && (
-                    <button
-                      onClick={() => handleBanToggle(user)}
-                      disabled={banMutation.isPending || unbanMutation.isPending}
-                      className="p-2 border border-border rounded-lg hover:bg-accent transition disabled:opacity-50"
-                      title={user.isBanned ? 'Unban user' : 'Ban user'}
-                    >
-                      {user.isBanned ? (
-                        <CheckCircle className="h-5 w-5 text-green-600" />
-                      ) : (
-                        <Ban className="h-5 w-5 text-red-600" />
-                      )}
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
-          ))}
+                    </td>
+
+                    {/* Status Column */}
+                    <td className="py-3 px-4">
+                      <div className="flex flex-col gap-1">
+                        {user.isEmailVerified && (
+                          <span className="inline-flex items-center w-fit text-xs bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 px-2.5 py-1 rounded-full font-medium">
+                            Verified
+                          </span>
+                        )}
+                        {user.isBanned && (
+                          <span className="inline-flex items-center w-fit text-xs bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400 px-2.5 py-1 rounded-full font-medium">
+                            Banned
+                          </span>
+                        )}
+                        {!user.isActive && !user.isBanned && (
+                          <span className="inline-flex items-center w-fit text-xs bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-400 px-2.5 py-1 rounded-full font-medium">
+                            Inactive
+                          </span>
+                        )}
+                      </div>
+                    </td>
+
+                    {/* Actions Column */}
+                    <td className="py-3 px-4">
+                      <div className="flex gap-2 justify-end">
+                        <button
+                          onClick={() => setSelectedUser(user)}
+                          className="p-2 border border-border rounded-lg hover:bg-accent transition"
+                          title="View details"
+                        >
+                          <Eye className="h-4 w-4 text-primary" />
+                        </button>
+                        {user.role !== 'admin' && (
+                          <button
+                            onClick={() => handleBanToggle(user)}
+                            disabled={banMutation.isPending || unbanMutation.isPending}
+                            className="p-2 border border-border rounded-lg hover:bg-accent transition disabled:opacity-50"
+                            title={user.isBanned ? 'Unban user' : 'Ban user'}
+                          >
+                            {user.isBanned ? (
+                              <CheckCircle className="h-4 w-4 text-green-600" />
+                            ) : (
+                              <Ban className="h-4 w-4 text-red-600" />
+                            )}
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 

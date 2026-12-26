@@ -90,6 +90,7 @@ export default function AdminEmployersPage() {
         </div>
       </div>
 
+      {/* Employers Data Table */}
       {employers.length === 0 ? (
         <div className="text-center py-12 text-muted-foreground">
           <Building2 className="h-12 w-12 mx-auto mb-4 opacity-50" />
@@ -99,80 +100,113 @@ export default function AdminEmployersPage() {
           </p>
         </div>
       ) : (
-        <div className="space-y-4">
-          {employers.map((employer: any) => (
-            <div key={employer._id} className="border border-border rounded-lg p-4 sm:p-6 hover:shadow-lg transition bg-card">
-              <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-start gap-3 mb-3">
-                    <div className="w-12 h-12 rounded-lg bg-gradient-to-br from-brand-500 to-purple-600 flex items-center justify-center text-white flex-shrink-0">
-                      <Building2 className="h-6 w-6" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <h3 className="text-lg font-semibold text-foreground mb-1 truncate">{employer.companyName}</h3>
-                      <p className="text-sm text-muted-foreground truncate">{employer.industry}</p>
-                    </div>
-                  </div>
-                  
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                      <MapPin className="h-4 w-4 flex-shrink-0" />
-                      <span className="truncate">{employer.location?.city || 'N/A'}</span>
-                    </div>
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                      <Users className="h-4 w-4 flex-shrink-0" />
-                      <span className="capitalize truncate">{employer.companySize || 'N/A'}</span>
-                    </div>
-                  </div>
+        <div className="bg-white dark:bg-gray-800 rounded-xl border border-border overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead className="bg-slate-50 dark:bg-gray-700/50">
+                <tr>
+                  <th className="py-3 px-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Company
+                  </th>
+                  <th className="py-3 px-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Location & Size
+                  </th>
+                  <th className="py-3 px-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Jobs
+                  </th>
+                  <th className="py-3 px-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Status
+                  </th>
+                  <th className="py-3 px-4 text-right text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Actions
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {employers.map((employer: any, idx: number) => (
+                  <tr 
+                    key={employer._id} 
+                    className={`hover:bg-slate-50/80 dark:hover:bg-gray-700/30 transition ${
+                      idx !== employers.length - 1 ? 'border-b border-border' : ''
+                    }`}
+                  >
+                    {/* Company Column */}
+                    <td className="py-3 px-4">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-brand-500 to-purple-600 flex items-center justify-center text-white flex-shrink-0">
+                          <Building2 className="h-5 w-5" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="font-medium text-sm text-foreground truncate">{employer.companyName}</p>
+                          <p className="text-xs text-muted-foreground truncate">{employer.industry}</p>
+                        </div>
+                      </div>
+                    </td>
 
-                  {employer.website && (
-                    <a
-                      href={employer.website}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-sm text-brand-600 hover:underline truncate block"
-                    >
-                      {employer.website}
-                    </a>
-                  )}
+                    {/* Location & Size Column */}
+                    <td className="py-3 px-4">
+                      <div className="flex flex-col gap-1">
+                        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                          <MapPin className="h-3.5 w-3.5 flex-shrink-0" />
+                          <span className="truncate">{employer.location?.city || 'N/A'}</span>
+                        </div>
+                        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                          <Users className="h-3.5 w-3.5 flex-shrink-0" />
+                          <span className="capitalize truncate">{employer.companySize || 'N/A'}</span>
+                        </div>
+                      </div>
+                    </td>
 
-                  <div className="flex items-center gap-2 mt-3 flex-wrap">
-                    <span className={`text-xs px-2 py-1 rounded font-medium ${
-                      employer.isVerified
-                        ? 'bg-green-100 text-green-700'
-                        : 'bg-yellow-100 text-yellow-700'
-                    }`}>
-                      {employer.isVerified ? 'Verified' : 'Pending Verification'}
-                    </span>
-                    <span className="text-xs bg-muted text-muted-foreground px-2 py-1 rounded">
-                      {employer.activeJobCount || 0} Active Jobs
-                    </span>
-                  </div>
-                </div>
+                    {/* Jobs Column */}
+                    <td className="py-3 px-4">
+                      <span className="inline-flex items-center text-xs bg-muted text-muted-foreground px-2.5 py-1 rounded-full font-medium">
+                        {employer.activeJobCount || 0} active
+                      </span>
+                    </td>
 
-                {!employer.isVerified && (
-                  <div className="flex gap-2 lg:ml-4 lg:flex-shrink-0">
-                    <button
-                      onClick={() => handleVerify(employer._id)}
-                      disabled={verifyMutation.isPending}
-                      className="flex items-center gap-1 bg-green-600 text-white px-3 py-2 rounded-lg hover:bg-green-700 transition disabled:opacity-50 flex-1 lg:flex-initial justify-center"
-                    >
-                      <CheckCircle className="h-4 w-4" />
-                      <span className="text-sm">Approve</span>
-                    </button>
-                    <button
-                      onClick={() => handleReject(employer._id)}
-                      disabled={rejectMutation.isPending}
-                      className="flex items-center gap-1 bg-red-600 text-white px-3 py-2 rounded-lg hover:bg-red-700 transition disabled:opacity-50 flex-1 lg:flex-initial justify-center"
-                    >
-                      <XCircle className="h-4 w-4" />
-                      <span className="text-sm">Reject</span>
-                    </button>
-                  </div>
-                )}
-              </div>
-            </div>
-          ))}
+                    {/* Status Column */}
+                    <td className="py-3 px-4">
+                      <span className={`inline-flex items-center text-xs px-2.5 py-1 rounded-full font-medium ${
+                        employer.isVerified
+                          ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400'
+                          : 'bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-400'
+                      }`}>
+                        {employer.isVerified ? 'Verified' : 'Pending'}
+                      </span>
+                    </td>
+
+                    {/* Actions Column */}
+                    <td className="py-3 px-4">
+                      {!employer.isVerified ? (
+                        <div className="flex gap-2 justify-end">
+                          <button
+                            onClick={() => handleVerify(employer._id)}
+                            disabled={verifyMutation.isPending}
+                            className="inline-flex items-center gap-1 bg-green-600 text-white px-3 py-1.5 rounded-lg hover:bg-green-700 transition disabled:opacity-50 text-xs font-medium"
+                          >
+                            <CheckCircle className="h-3.5 w-3.5" />
+                            <span>Approve</span>
+                          </button>
+                          <button
+                            onClick={() => handleReject(employer._id)}
+                            disabled={rejectMutation.isPending}
+                            className="inline-flex items-center gap-1 bg-red-600 text-white px-3 py-1.5 rounded-lg hover:bg-red-700 transition disabled:opacity-50 text-xs font-medium"
+                          >
+                            <XCircle className="h-3.5 w-3.5" />
+                            <span>Reject</span>
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="flex justify-end">
+                          <span className="text-xs text-muted-foreground italic">No actions</span>
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
     </div>

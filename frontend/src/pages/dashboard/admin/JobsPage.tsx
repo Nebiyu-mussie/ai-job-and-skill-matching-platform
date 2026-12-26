@@ -61,6 +61,7 @@ export default function AdminJobsPage() {
         </div>
       </div>
 
+      {/* Jobs Data Table */}
       {jobs.length === 0 ? (
         <div className="text-center py-12 text-muted-foreground">
           <Briefcase className="h-12 w-12 mx-auto mb-4 opacity-50" />
@@ -68,87 +69,107 @@ export default function AdminJobsPage() {
           <p className="text-sm mt-1">There are no job postings in the system yet.</p>
         </div>
       ) : (
-        <div className="space-y-4">
-          {jobs.map((job: any) => (
-            <div key={job._id} className="border border-border rounded-lg p-4 sm:p-6 hover:shadow-lg transition bg-card">
-              <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-start gap-3 mb-3">
-                    <div className="w-12 h-12 rounded-lg bg-gradient-to-br from-brand-500 to-purple-600 flex items-center justify-center text-white flex-shrink-0">
-                      <Briefcase className="h-6 w-6" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <h3 className="text-lg font-semibold text-foreground mb-1 truncate">{job.title}</h3>
-                      <p className="text-sm text-muted-foreground mb-2 truncate">
-                        {job.employer?.companyName || 'Unknown Company'}
-                      </p>
-                    </div>
-                  </div>
+        <div className="bg-white dark:bg-gray-800 rounded-xl border border-border overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead className="bg-slate-50 dark:bg-gray-700/50">
+                <tr>
+                  <th className="py-3 px-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Job Title & Company
+                  </th>
+                  <th className="py-3 px-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Category / Location
+                  </th>
+                  <th className="py-3 px-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Status
+                  </th>
+                  <th className="py-3 px-4 text-right text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Actions
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {jobs.map((job: any, idx: number) => (
+                  <tr 
+                    key={job._id} 
+                    className={`hover:bg-slate-50/80 dark:hover:bg-gray-700/30 transition ${
+                      idx !== jobs.length - 1 ? 'border-b border-border' : ''
+                    }`}
+                  >
+                    {/* Job Title & Company Column */}
+                    <td className="py-3 px-4">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-brand-500 to-purple-600 flex items-center justify-center text-white flex-shrink-0">
+                          <Briefcase className="h-5 w-5" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="font-medium text-sm text-foreground truncate">{job.title}</p>
+                          <p className="text-xs text-muted-foreground truncate">
+                            {job.employer?.companyName || 'Unknown Company'}
+                          </p>
+                        </div>
+                      </div>
+                    </td>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-3">
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                      <MapPin className="h-4 w-4 flex-shrink-0" />
-                      <span className="truncate">{job.location?.city || 'Remote'}</span>
-                    </div>
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                      <Briefcase className="h-4 w-4 flex-shrink-0" />
-                      <span className="truncate capitalize">{job.jobType}</span>
-                    </div>
-                    {job.salary && (
-                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                        <DollarSign className="h-4 w-4 flex-shrink-0" />
-                        <span className="truncate">
-                          {job.salary.min}-{job.salary.max} {job.salary.currency}
+                    {/* Category / Location Column */}
+                    <td className="py-3 px-4">
+                      <div className="flex flex-col gap-1">
+                        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                          <Briefcase className="h-3.5 w-3.5 flex-shrink-0" />
+                          <span className="capitalize truncate">{job.jobType}</span>
+                        </div>
+                        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                          <MapPin className="h-3.5 w-3.5 flex-shrink-0" />
+                          <span className="truncate">{job.location?.city || 'Remote'}</span>
+                        </div>
+                      </div>
+                    </td>
+
+                    {/* Status Column */}
+                    <td className="py-3 px-4">
+                      <div className="flex flex-col gap-1.5">
+                        <span className={`inline-flex items-center w-fit text-xs px-2.5 py-1 rounded-full font-medium ${
+                          job.status === 'active' 
+                            ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400' 
+                            : job.status === 'closed'
+                            ? 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-400'
+                            : 'bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-400'
+                        }`}>
+                          {job.status}
+                        </span>
+                        <span className="text-xs text-muted-foreground">
+                          {job.applicationCount || 0} applications
                         </span>
                       </div>
-                    )}
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                      <Calendar className="h-4 w-4 flex-shrink-0" />
-                      <span className="truncate">
-                        {formatDistanceToNow(new Date(job.createdAt), { addSuffix: true })}
-                      </span>
-                    </div>
-                  </div>
+                    </td>
 
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className={`text-xs px-2 py-1 rounded font-medium ${
-                      job.status === 'active' 
-                        ? 'bg-green-100 text-green-700' 
-                        : job.status === 'closed'
-                        ? 'bg-gray-100 text-gray-700'
-                        : 'bg-yellow-100 text-yellow-700'
-                    }`}>
-                      {job.status}
-                    </span>
-                    <span className="text-xs bg-muted text-muted-foreground px-2 py-1 rounded">
-                      {job.applicationCount || 0} applications
-                    </span>
-                    {job.isFeatured && (
-                      <span className="text-xs bg-purple-100 text-purple-700 px-2 py-1 rounded">Featured</span>
-                    )}
-                  </div>
-                </div>
-
-                <div className="flex gap-2 lg:flex-shrink-0">
-                  <Link
-                    to={`/jobs/${job._id}`}
-                    className="p-2 border border-border rounded-lg hover:bg-accent transition"
-                    title="View job details"
-                  >
-                    <Eye className="h-5 w-5" />
-                  </Link>
-                  <button
-                    onClick={() => handleDelete(job._id, job.title)}
-                    disabled={deleteMutation.isPending}
-                    className="p-2 border border-border rounded-lg hover:bg-red-50 transition disabled:opacity-50"
-                    title="Delete job"
-                  >
-                    <Trash2 className="h-5 w-5 text-red-600" />
-                  </button>
-                </div>
-              </div>
-            </div>
-          ))}
+                    {/* Actions Column */}
+                    <td className="py-3 px-4">
+                      <div className="flex gap-2 justify-end">
+                        <Link
+                          to={`/jobs/${job._id}`}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 border border-border rounded-lg hover:bg-accent transition text-xs font-medium"
+                          title="View job details"
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                          <span>View</span>
+                        </Link>
+                        <button
+                          onClick={() => handleDelete(job._id, job.title)}
+                          disabled={deleteMutation.isPending}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400 rounded-lg hover:bg-red-100 dark:hover:bg-red-900/30 transition disabled:opacity-50 text-xs font-medium"
+                          title="Delete job"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          <span>Delete</span>
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
     </div>
