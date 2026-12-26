@@ -10,6 +10,7 @@ import { formatDistanceToNow } from 'date-fns';
 export default function AdminUsersPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [roleFilter, setRoleFilter] = useState('');
+  const [page, setPage] = useState(1);
   const [selectedUser, setSelectedUser] = useState<any>(null);
   const queryClient = useQueryClient();
 
@@ -33,9 +34,11 @@ export default function AdminUsersPage() {
   }, [selectedUser]);
 
   const { data, isLoading, error } = useQuery({
-    queryKey: ['admin-users', searchTerm, roleFilter],
+    queryKey: ['admin-users', searchTerm, roleFilter, page],
     queryFn: async () => {
       const params = new URLSearchParams();
+      params.append('page', page.toString());
+      params.append('limit', '10');
       if (searchTerm) params.append('search', searchTerm);
       if (roleFilter) params.append('role', roleFilter);
       
@@ -107,27 +110,77 @@ export default function AdminUsersPage() {
       </div>
 
       {/* Filters */}
-      <div className="flex flex-col sm:flex-row gap-4">
+      <div className="space-y-4">
+        {/* Role Filter Tabs */}
+        <div className="flex items-center gap-2 overflow-x-auto pb-2">
+          <button
+            onClick={() => {
+              setRoleFilter('');
+              setPage(1);
+            }}
+            className={`px-4 py-2 rounded-lg font-medium transition whitespace-nowrap ${
+              roleFilter === ''
+                ? 'bg-brand-600 text-white'
+                : 'bg-muted text-muted-foreground hover:bg-muted/80'
+            }`}
+          >
+            All Users
+          </button>
+          <button
+            onClick={() => {
+              setRoleFilter('jobseeker');
+              setPage(1);
+            }}
+            className={`px-4 py-2 rounded-lg font-medium transition whitespace-nowrap ${
+              roleFilter === 'jobseeker'
+                ? 'bg-brand-600 text-white'
+                : 'bg-muted text-muted-foreground hover:bg-muted/80'
+            }`}
+          >
+            Job Seekers
+          </button>
+          <button
+            onClick={() => {
+              setRoleFilter('employer');
+              setPage(1);
+            }}
+            className={`px-4 py-2 rounded-lg font-medium transition whitespace-nowrap ${
+              roleFilter === 'employer'
+                ? 'bg-brand-600 text-white'
+                : 'bg-muted text-muted-foreground hover:bg-muted/80'
+            }`}
+          >
+            Employers
+          </button>
+          <button
+            onClick={() => {
+              setRoleFilter('admin');
+              setPage(1);
+            }}
+            className={`px-4 py-2 rounded-lg font-medium transition whitespace-nowrap ${
+              roleFilter === 'admin'
+                ? 'bg-brand-600 text-white'
+                : 'bg-muted text-muted-foreground hover:bg-muted/80'
+            }`}
+          >
+            Admins
+          </button>
+        </div>
+
+        {/* Search Bar */}
         <div className="flex-1 relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <input
             type="text"
             placeholder="Search by name or email..."
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            onChange={(e) => {
+              setSearchTerm(e.target.value);
+              setPage(1);
+            }}
             className="w-full pl-9 pr-4 py-2 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500"
           />
         </div>
-        <select
-          value={roleFilter}
-          onChange={(e) => setRoleFilter(e.target.value)}
-          className="px-4 py-2 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500 w-full sm:w-auto"
-        >
-          <option value="">All Roles</option>
-          <option value="jobseeker">Job Seekers</option>
-          <option value="employer">Employers</option>
-          <option value="admin">Admins</option>
-        </select>
       </div>
 
       {/* Users List */}
@@ -200,8 +253,9 @@ export default function AdminUsersPage() {
       {pagination && pagination.totalPages > 1 && (
         <div className="flex items-center justify-center gap-2 mt-6">
           <button
+            onClick={() => setPage(page - 1)}
             disabled={!pagination.hasPrevPage}
-            className="px-4 py-2 border border-border rounded-lg disabled:opacity-50"
+            className="px-4 py-2 border border-border rounded-lg disabled:opacity-50 disabled:cursor-not-allowed hover:bg-accent transition"
           >
             Previous
           </button>
@@ -209,8 +263,9 @@ export default function AdminUsersPage() {
             Page {pagination.page} of {pagination.totalPages}
           </span>
           <button
+            onClick={() => setPage(page + 1)}
             disabled={!pagination.hasNextPage}
-            className="px-4 py-2 border border-border rounded-lg disabled:opacity-50"
+            className="px-4 py-2 border border-border rounded-lg disabled:opacity-50 disabled:cursor-not-allowed hover:bg-accent transition"
           >
             Next
           </button>
