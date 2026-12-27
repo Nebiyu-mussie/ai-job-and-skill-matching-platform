@@ -20,6 +20,42 @@ interface Area {
   height: number;
 }
 
+// Helper functions for normalizing social media URLs
+const normalizeGithub = (input: string): string => {
+  const trimmed = input.trim();
+  if (!trimmed) return '';
+  
+  // Already a full URL
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  
+  // Starts with github.com or www.github.com
+  if (/^(www\.)?github\.com\//i.test(trimmed)) {
+    return `https://${trimmed}`;
+  }
+  
+  // Plain username - strip leading @, /, or whitespace
+  const cleaned = trimmed.replace(/^[@/]+/, '').trim();
+  return cleaned ? `https://github.com/${cleaned}` : '';
+};
+
+const normalizeLinkedin = (input: string): string => {
+  const trimmed = input.trim();
+  if (!trimmed) return '';
+  
+  // Already a full URL
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  
+  // Starts with linkedin.com or www.linkedin.com
+  if (/^(www\.)?linkedin\.com\//i.test(trimmed)) {
+    return `https://${trimmed}`;
+  }
+  
+  // Plain username - strip leading @, /, or in/
+  let cleaned = trimmed.replace(/^[@/]+/, '').trim();
+  cleaned = cleaned.replace(/^in\//, '');
+  return cleaned ? `https://linkedin.com/in/${cleaned}` : '';
+};
+
 const schema = z.object({
   firstName: z.string().min(2),
   lastName: z.string().min(2),
@@ -37,14 +73,20 @@ const schema = z.object({
     (val) => !val || val === '' || /^https?:\/\/.+/.test(val),
     { message: 'Must be a valid URL starting with http:// or https://' }
   ).optional(),
-  linkedIn: z.string().refine(
-    (val) => !val || val === '' || /^https?:\/\/.+/.test(val),
-    { message: 'Must be a valid URL starting with http:// or https://' }
-  ).optional(),
-  github: z.string().refine(
-    (val) => !val || val === '' || /^https?:\/\/.+/.test(val),
-    { message: 'Must be a valid URL starting with http:// or https://' }
-  ).optional(),
+  linkedIn: z.string()
+    .transform((val) => normalizeLinkedin(val))
+    .refine(
+      (val) => !val || val === '' || /^https?:\/\/(www\.)?linkedin\.com\/.+/.test(val),
+      { message: 'Must be a valid LinkedIn URL or username' }
+    )
+    .optional(),
+  github: z.string()
+    .transform((val) => normalizeGithub(val))
+    .refine(
+      (val) => !val || val === '' || /^https?:\/\/(www\.)?github\.com\/.+/.test(val),
+      { message: 'Must be a valid GitHub URL or username' }
+    )
+    .optional(),
 });
 type FormData = z.infer<typeof schema>;
 
@@ -106,6 +148,8 @@ export default function ProfilePage() {
   // Controlled state for validated fields
   const [phoneValue, setPhoneValue] = useState((user as any)?.phone || '');
   const [headlineValue, setHeadlineValue] = useState(user?.headline || '');
+  const [linkedinValue, setLinkedinValue] = useState((user as any)?.linkedIn || '');
+  const [githubValue, setGithubValue] = useState((user as any)?.github || '');
   const [phoneError, setPhoneError] = useState('');
   const [headlineError, setHeadlineError] = useState('');
   
@@ -126,6 +170,8 @@ export default function ProfilePage() {
           // Update controlled field values
           setPhoneValue((freshUser as any)?.phone || '');
           setHeadlineValue(freshUser?.headline || '');
+          setLinkedinValue((freshUser as any)?.linkedIn || '');
+          setGithubValue((freshUser as any)?.github || '');
         }
       } catch (error) {
         console.error('Failed to fetch fresh profile:', error);
@@ -281,6 +327,20 @@ export default function ProfilePage() {
     
     setHeadlineError('');
     return true;
+  };
+
+  // LinkedIn normalization handler
+  const handleLinkedinBlur = () => {
+    const normalized = normalizeLinkedin(linkedinValue);
+    setLinkedinValue(normalized);
+    setValue('linkedIn', normalized, { shouldValidate: true });
+  };
+
+  // GitHub normalization handler
+  const handleGithubBlur = () => {
+    const normalized = normalizeGithub(githubValue);
+    setGithubValue(normalized);
+    setValue('github', normalized, { shouldValidate: true });
   };
 
   const updateMutation = useMutation({
@@ -630,15 +690,39 @@ export default function ProfilePage() {
             <label className="block text-sm font-medium text-foreground mb-1.5">
               <Linkedin className="w-3.5 h-3.5 inline mr-1.5" />LinkedIn
             </label>
-            <input {...register('linkedIn')} placeholder="https://linkedin.com/in/yourname" className="input-field" />
+            <input 
+              value={linkedinValue}
+              onChange={(e) => {
+                setLinkedinValue(e.target.value);
+                setValue('linkedIn', e.target.value, { shouldValidate: false });
+              }}
+              onBlur={handleLinkedinBlur}
+              placeholder="username or https://linkedin.com/in/username" 
+              className="input-field" 
+            />
             {errors.linkedIn && <p className="text-xs text-destructive mt-1">{errors.linkedIn.message}</p>}
+            {!errors.linkedIn && linkedinValue && (
+              <p className="text-xs text-muted-foreground mt-1">✓ {linkedinValue}</p>
+            )}
           </div>
           <div>
             <label className="block text-sm font-medium text-foreground mb-1.5">
               <Github className="w-3.5 h-3.5 inline mr-1.5" />GitHub
             </label>
-            <input {...register('github')} placeholder="https://github.com/yourname" className="input-field" />
+            <input 
+              value={githubValue}
+              onChange={(e) => {
+                setGithubValue(e.target.value);
+                setValue('github', e.target.value, { shouldValidate: false });
+              }}
+              onBlur={handleGithubBlur}
+              placeholder="username or https://github.com/username" 
+              className="input-field" 
+            />
             {errors.github && <p className="text-xs text-destructive mt-1">{errors.github.message}</p>}
+            {!errors.github && githubValue && (
+              <p className="text-xs text-muted-foreground mt-1">✓ {githubValue}</p>
+            )}
           </div>
         </div>
 
