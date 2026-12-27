@@ -498,6 +498,39 @@ export const getResumeById = async (req: AuthRequest, res: Response, next: NextF
   }
 };
 
+export const downloadResume = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    if (!req.user) throw ApiError.unauthorized();
+
+    const resume = await Resume.findById(req.params.id).populate('user', 'firstName lastName');
+
+    if (!resume) throw ApiError.notFound('Resume not found');
+
+    // Check authorization - owner or employer viewing an application
+    const isOwner = resume.user._id.toString() === req.user._id.toString();
+    const isEmployer = req.user.role === 'employer';
+    const isAdmin = req.user.role === 'admin';
+
+    if (!isOwner && !isEmployer && !isAdmin) {
+      throw ApiError.forbidden('Not authorized to download this resume');
+    }
+
+    // For Cloudinary URLs, redirect to the file
+    if (resume.fileUrl) {
+      // Set Content-Disposition header for download with proper filename
+      const filename = resume.originalName || `${(resume.user as any).firstName}_${(resume.user as any).lastName}_Resume.${resume.fileType}`;
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      
+      // Redirect to Cloudinary URL (browser will download with filename)
+      return res.redirect(resume.fileUrl);
+    }
+
+    throw ApiError.notFound('Resume file is no longer available on the server');
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const setDefaultResume = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
     if (!req.user) throw ApiError.unauthorized();

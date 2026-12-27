@@ -1,7 +1,7 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import {
   uploadResume as uploadResumeController,
-  getMyResumes, getResumeById, setDefaultResume, deleteResume, reParseResume,
+  getMyResumes, getResumeById, setDefaultResume, deleteResume, reParseResume, downloadResume,
 } from '../controllers/resume.controller';
 import { authenticate, authorize } from '../middleware/auth.middleware';
 import { uploadResume } from '../config/cloudinary';
@@ -47,6 +47,7 @@ const handleMulterError = (err: any, req: Request, res: Response, next: NextFunc
 router.post('/upload', authenticate, authorize('jobseeker'), uploadResume.single('resume'), handleMulterError, uploadResumeController);
 router.get('/', authenticate, authorize('jobseeker'), getMyResumes);
 router.get('/:id', authenticate, getResumeById);
+router.get('/:id/download', authenticate, downloadResume);
 router.patch('/:id/set-default', authenticate, authorize('jobseeker'), setDefaultResume);
 router.delete('/:id', authenticate, authorize('jobseeker'), deleteResume);
 router.post('/:id/reparse', authenticate, authorize('jobseeker'), reParseResume);

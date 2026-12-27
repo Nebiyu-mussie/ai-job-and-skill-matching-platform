@@ -77,6 +77,73 @@ export default function ApplicationDetailPage() {
 
   const application = data?.data?.application;
 
+  // Helper function to download resume as blob with proper filename
+  const downloadResume = async () => {
+    try {
+      const resume = application?.resume as any;
+      
+      if (!resume?._id && !resume?.fileUrl) {
+        toast.error('Resume file not available');
+        return;
+      }
+
+      toast.loading('Downloading resume...', { id: 'resume-download' });
+
+      // Try backend download endpoint first (better auth control + error handling)
+      if (resume._id) {
+        try {
+          const response = await api.get(`/resumes/${resume._id}/download`, {
+            responseType: 'blob',
+          });
+
+          // Create blob URL and trigger download
+          const contentType = response.headers['content-type'];
+          const blob = new Blob([response.data], { 
+            type: typeof contentType === 'string' ? contentType : 'application/pdf' 
+          });
+          const url = window.URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url;
+          
+          // Extract filename from Content-Disposition header or use fallback
+          let filename = resume.originalName;
+          const contentDisposition = response.headers['content-disposition'];
+          if (contentDisposition && typeof contentDisposition === 'string') {
+            const filenameMatch = contentDisposition.match(/filename="?(.+)"?/i);
+            if (filenameMatch) filename = filenameMatch[1];
+          }
+          if (!filename) {
+            filename = `${candidate?.firstName}_${candidate?.lastName}_Resume.pdf`;
+          }
+          
+          link.download = filename;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          window.URL.revokeObjectURL(url);
+
+          toast.success('Resume downloaded successfully', { id: 'resume-download' });
+          return;
+        } catch (backendError: any) {
+          console.warn('Backend download failed, trying direct URL:', backendError);
+        }
+      }
+
+      // Fallback: Try direct Cloudinary URL if backend fails
+      if (resume?.fileUrl) {
+        window.open(resume.fileUrl, '_blank');
+        toast.success('Opening resume in new tab', { id: 'resume-download' });
+      } else {
+        throw new Error('No download method available');
+      }
+    } catch (error: any) {
+      console.error('Resume download error:', error);
+      toast.error('Failed to download resume. File may no longer be available on the server.', { 
+        id: 'resume-download' 
+      });
+    }
+  };
+
   if (isError || !application) {
     return (
       <div className="space-y-6">
@@ -457,15 +524,13 @@ export default function ApplicationDetailPage() {
       {application?.resume && (
         <div className="border rounded-lg p-6">
           <h2 className="text-xl font-bold mb-4">Resume & Documents</h2>
-          <a
-            href={application?.resume || '#'}
-            target="_blank"
-            rel="noopener noreferrer"
+          <button
+            onClick={downloadResume}
             className="inline-flex items-center gap-2 bg-secondary hover:bg-secondary/80 px-4 py-3 rounded-lg transition"
           >
             <Download className="h-5 w-5" />
             Download Resume
-          </a>
+          </button>
         </div>
       )}
 
