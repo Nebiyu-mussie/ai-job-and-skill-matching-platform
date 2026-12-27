@@ -81,6 +81,13 @@ export const getJobs = async (req: AuthRequest, res: Response, next: NextFunctio
 
     const filter: any = { status };
 
+    // Exclude jobs with past application deadlines
+    filter.$or = [
+      { applicationDeadline: { $exists: false } },
+      { applicationDeadline: null },
+      { applicationDeadline: { $gte: new Date() } }
+    ];
+
     if (search) {
       filter.$text = { $search: search as string };
     }

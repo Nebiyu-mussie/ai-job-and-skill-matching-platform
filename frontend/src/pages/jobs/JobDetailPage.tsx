@@ -48,6 +48,12 @@ export default function JobDetailPage() {
     else bookmarkMutation.mutate(job._id);
   };
 
+  // Check if job has expired
+  const isExpired = job.applicationDeadline && new Date(job.applicationDeadline) < new Date();
+  const daysRemaining = job.applicationDeadline 
+    ? Math.ceil((new Date(job.applicationDeadline).getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24))
+    : null;
+
   return (
     <div className="min-h-screen bg-background pt-20">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -165,7 +171,12 @@ export default function JobDetailPage() {
           <div className="space-y-4">
             {/* Apply card */}
             <motion.div initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} className="card p-5 space-y-3">
-              {job.hasApplied ? (
+              {isExpired ? (
+                <div className="text-center py-3 border-2 border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-900/20 rounded-lg">
+                  <p className="font-semibold text-red-600 dark:text-red-400 text-sm">Application Closed</p>
+                  <p className="text-xs text-red-500 dark:text-red-400 mt-1">Deadline has passed</p>
+                </div>
+              ) : job.hasApplied ? (
                 <div className="text-center py-2">
                   <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto mb-2" />
                   <p className="font-semibold text-foreground text-sm">Applied</p>
@@ -237,6 +248,18 @@ export default function JobDetailPage() {
                   { label: 'Category', value: job.category },
                   { label: 'Location', value: `${job.location?.city}, ${job.location?.country}` },
                   { label: 'Applicants', value: job.applicationCount },
+                  ...(job.applicationDeadline ? [{ 
+                    label: 'Deadline', 
+                    value: isExpired 
+                      ? 'Expired' 
+                      : daysRemaining !== null && daysRemaining <= 7
+                        ? `${daysRemaining} day${daysRemaining !== 1 ? 's' : ''} left`
+                        : new Date(job.applicationDeadline).toLocaleDateString('en-US', { 
+                            month: 'short', 
+                            day: 'numeric', 
+                            year: 'numeric' 
+                          })
+                  }] : []),
                 ].map(({ label, value }) => (
                   <div key={label} className="flex justify-between items-center text-sm">
                     <dt className="text-muted-foreground">{label}</dt>

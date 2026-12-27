@@ -170,8 +170,15 @@ class MatchService {
       const user = await User.findById(userId);
       if (!user) throw new Error('User not found');
 
-      // Get all active jobs
-      const jobs = await Job.find({ status: 'active' }).limit(50);
+      // Get all active jobs (exclude expired ones)
+      const jobs = await Job.find({
+        status: 'active',
+        $or: [
+          { applicationDeadline: { $exists: false } },
+          { applicationDeadline: null },
+          { applicationDeadline: { $gte: new Date() } }
+        ]
+      }).limit(50);
 
       const matches: Array<{ jobId: string; score: number; title: string }> = [];
       let highMatches = 0;
@@ -237,12 +244,19 @@ class MatchService {
         .limit(limit)
         .populate({
           path: 'job',
-          match: { status: 'active' },
+          match: {
+            status: 'active',
+            $or: [
+              { applicationDeadline: { $exists: false } },
+              { applicationDeadline: null },
+              { applicationDeadline: { $gte: new Date() } }
+            ]
+          },
           populate: { path: 'employer', select: 'companyName logo isVerified' },
         })
         .lean();
 
-      // Filter out matches where job was deleted or inactive
+      // Filter out matches where job was deleted, inactive, or expired
       return matches.filter((m) => m.job !== null);
     } catch (error) {
       logger.error('Failed to get user top matches:', error);

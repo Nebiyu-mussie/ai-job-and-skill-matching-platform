@@ -22,6 +22,7 @@ export default function EditJobPage() {
     requiredSkills: '',
     requirements: '',
     responsibilities: '',
+    applicationDeadline: '',
   });
 
   // Fetch existing job data
@@ -37,6 +38,13 @@ export default function EditJobPage() {
   // Pre-fill form when job data is loaded
   useEffect(() => {
     if (jobData) {
+      // Format date for input[type="date"] (YYYY-MM-DD)
+      let deadlineValue = '';
+      if (jobData.applicationDeadline) {
+        const deadline = new Date(jobData.applicationDeadline);
+        deadlineValue = deadline.toISOString().split('T')[0];
+      }
+
       setFormData({
         title: jobData.title || '',
         description: jobData.description || '',
@@ -51,6 +59,7 @@ export default function EditJobPage() {
         requiredSkills: jobData.requiredSkills?.map((s: any) => s.name).join(', ') || '',
         requirements: jobData.requirements?.join('\n') || '',
         responsibilities: jobData.responsibilities?.join('\n') || '',
+        applicationDeadline: deadlineValue,
       });
     }
   }, [jobData]);
@@ -173,6 +182,11 @@ export default function EditJobPage() {
         isNegotiable: false,
         isVisible: true,
       };
+    }
+
+    // Add application deadline if provided
+    if (formData.applicationDeadline) {
+      payload.applicationDeadline = formData.applicationDeadline;
     }
     
     updateJobMutation.mutate(payload);
@@ -365,6 +379,20 @@ export default function EditJobPage() {
               placeholder="e.g. 80000"
             />
           </div>
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium mb-2">Application Deadline</label>
+          <input
+            type="date"
+            className="w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
+            value={formData.applicationDeadline}
+            onChange={(e) => setFormData({ ...formData, applicationDeadline: e.target.value })}
+            min={new Date().toISOString().split('T')[0]}
+          />
+          <p className="text-xs text-gray-500 mt-1">
+            Optional - Leave empty for no deadline
+          </p>
         </div>
 
         <div>

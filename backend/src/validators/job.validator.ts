@@ -74,6 +74,15 @@ export const createJobSchema = z.object({
     .string()
     .or(z.date())
     .transform((val) => (typeof val === 'string' ? new Date(val) : val))
+    .refine(
+      (date) => {
+        if (!date) return true; // Optional field
+        const now = new Date();
+        now.setHours(0, 0, 0, 0); // Start of today
+        return date >= now;
+      },
+      { message: 'Application deadline must be a future date' }
+    )
     .optional(),
 
   applicationInstructions: z.string().optional(),
