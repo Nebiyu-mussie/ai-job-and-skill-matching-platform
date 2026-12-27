@@ -239,19 +239,7 @@ export default function PostJobPage() {
         </div>
       )}
 
-      {/* Quota Exceeded Alert */}
-      {employerProfile && employerProfile.activeJobCount >= employerProfile.jobPostLimit && (
-        <div className="mb-6 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg p-4 flex items-start gap-3">
-          <AlertCircle className="w-5 h-5 text-amber-600 dark:text-amber-400 mt-0.5 flex-shrink-0" />
-          <div className="flex-1">
-            <p className="font-semibold text-amber-900 dark:text-amber-100">Job Post Limit Reached</p>
-            <p className="text-sm text-amber-700 dark:text-amber-300 mt-1">
-              You have reached your job posting limit ({employerProfile.jobPostLimit} jobs). 
-              {employerProfile.verificationStatus !== 'verified' && ' Get verified to increase your limit to 10 jobs.'}
-            </p>
-          </div>
-        </div>
-      )}
+      {/* No job posting limits - removed quota exceeded alert */}
 
       <form onSubmit={handleSubmit} className="space-y-6 bg-white border rounded-lg p-6 shadow-sm">
         <div>

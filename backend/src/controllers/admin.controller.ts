@@ -113,7 +113,7 @@ export const verifyEmployer = async (req: AuthRequest, res: Response, next: Next
       recipientId: employer.user.toString(),
       type: 'employer_verified',
       title: 'Company Verified! 🎉',
-      message: `${employer.companyName} has been verified. You can now post up to 10 jobs.`,
+      message: `${employer.companyName} has been verified. You can now post unlimited jobs.`,
       link: '/employer/dashboard',
       priority: 'high',
     });

@@ -184,7 +184,7 @@ export default function EmployerDashboard() {
           <div className="flex-1">
             <p className="font-semibold text-green-900 dark:text-green-100">Verified Employer</p>
             <p className="text-sm text-green-700 dark:text-green-300 mt-1">
-              Your company is verified. You can post up to 10 jobs.
+              Your company is verified. You can post unlimited jobs and access all platform features.
             </p>
           </div>
         </div>
@@ -212,7 +212,7 @@ export default function EmployerDashboard() {
         <div className="flex-1">
           <p className="font-semibold text-amber-900 dark:text-amber-100">Pending Verification</p>
           <p className="text-sm text-amber-700 dark:text-amber-300 mt-1">
-            You can post up to 3 jobs now. Once verified by an admin, your limit increases to 10 jobs.
+            Your company profile is currently pending admin verification. You can post job vacancies and review matched candidates while your profile is being reviewed.
           </p>
         </div>
       </div>

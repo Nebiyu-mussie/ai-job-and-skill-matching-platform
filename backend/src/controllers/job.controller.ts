@@ -25,10 +25,7 @@ export const createJob = async (req: AuthRequest, res: Response, next: NextFunct
       throw ApiError.forbidden('Your company verification was rejected. Please update your profile or contact support before posting jobs.');
     }
     
-    // Keep existing limit checks: 3 for pending, 10 for verified
-    if (employer.activeJobCount >= employer.jobPostLimit) {
-      throw ApiError.forbidden(`Job post limit reached (${employer.jobPostLimit}). Please upgrade your plan.`);
-    }
+    // No job posting limits - employers can post unlimited jobs regardless of verification status
 
     const job = await Job.create({
       ...req.body,
