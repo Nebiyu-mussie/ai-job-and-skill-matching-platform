@@ -188,61 +188,63 @@ export default function AdminUsersPage() {
 
       {/* Filters */}
       <div className="space-y-4">
-        {/* Role Filter Tabs */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-2">
-          <button
-            onClick={() => {
-              setRoleFilter('');
-              setPage(1);
-            }}
-            className={`px-4 py-2 rounded-lg font-medium transition whitespace-nowrap ${
-              roleFilter === ''
-                ? 'bg-brand-600 text-white'
-                : 'bg-muted text-muted-foreground hover:bg-muted/80'
-            }`}
-          >
-            All Users
-          </button>
-          <button
-            onClick={() => {
-              setRoleFilter('jobseeker');
-              setPage(1);
-            }}
-            className={`px-4 py-2 rounded-lg font-medium transition whitespace-nowrap ${
-              roleFilter === 'jobseeker'
-                ? 'bg-brand-600 text-white'
-                : 'bg-muted text-muted-foreground hover:bg-muted/80'
-            }`}
-          >
-            Job Seekers
-          </button>
-          <button
-            onClick={() => {
-              setRoleFilter('employer');
-              setPage(1);
-            }}
-            className={`px-4 py-2 rounded-lg font-medium transition whitespace-nowrap ${
-              roleFilter === 'employer'
-                ? 'bg-brand-600 text-white'
-                : 'bg-muted text-muted-foreground hover:bg-muted/80'
-            }`}
-          >
-            Employers
-          </button>
-          <button
-            onClick={() => {
-              setRoleFilter('admin');
-              setPage(1);
-            }}
-            className={`px-4 py-2 rounded-lg font-medium transition whitespace-nowrap ${
-              roleFilter === 'admin'
-                ? 'bg-brand-600 text-white'
-                : 'bg-muted text-muted-foreground hover:bg-muted/80'
-            }`}
-          >
-            Admins
-          </button>
-        </div>
+        {/* Role Filter Tabs - Hidden on /admin/job-seekers route */}
+        {!isJobSeekersPage && (
+          <div className="flex items-center gap-2 overflow-x-auto pb-2">
+            <button
+              onClick={() => {
+                setRoleFilter('');
+                setPage(1);
+              }}
+              className={`px-4 py-2 rounded-lg font-medium transition whitespace-nowrap ${
+                roleFilter === ''
+                  ? 'bg-brand-600 text-white'
+                  : 'bg-muted text-muted-foreground hover:bg-muted/80'
+              }`}
+            >
+              All Users
+            </button>
+            <button
+              onClick={() => {
+                setRoleFilter('jobseeker');
+                setPage(1);
+              }}
+              className={`px-4 py-2 rounded-lg font-medium transition whitespace-nowrap ${
+                roleFilter === 'jobseeker'
+                  ? 'bg-brand-600 text-white'
+                  : 'bg-muted text-muted-foreground hover:bg-muted/80'
+              }`}
+            >
+              Job Seekers
+            </button>
+            <button
+              onClick={() => {
+                setRoleFilter('employer');
+                setPage(1);
+              }}
+              className={`px-4 py-2 rounded-lg font-medium transition whitespace-nowrap ${
+                roleFilter === 'employer'
+                  ? 'bg-brand-600 text-white'
+                  : 'bg-muted text-muted-foreground hover:bg-muted/80'
+              }`}
+            >
+              Employers
+            </button>
+            <button
+              onClick={() => {
+                setRoleFilter('admin');
+                setPage(1);
+              }}
+              className={`px-4 py-2 rounded-lg font-medium transition whitespace-nowrap ${
+                roleFilter === 'admin'
+                  ? 'bg-brand-600 text-white'
+                  : 'bg-muted text-muted-foreground hover:bg-muted/80'
+              }`}
+            >
+              Admins
+            </button>
+          </div>
+        )}
 
         {/* Search Bar */}
         <div className="flex-1 relative">
