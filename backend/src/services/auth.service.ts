@@ -141,6 +141,11 @@ class AuthService {
       throw ApiError.unauthorized('Invalid email or password');
     }
 
+    // Block unverified users from logging in
+    if (!user.isEmailVerified) {
+      throw ApiError.forbidden('Please verify your email before signing in. Check your inbox for the verification code.');
+    }
+
     if (!user.isActive) {
       throw ApiError.unauthorized('Your account has been deactivated');
     }
