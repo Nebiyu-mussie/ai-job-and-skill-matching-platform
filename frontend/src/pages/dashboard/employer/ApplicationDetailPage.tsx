@@ -116,6 +116,11 @@ export default function ApplicationDetailPage() {
             filename = `${candidate?.firstName}_${candidate?.lastName}_Resume.pdf`;
           }
           
+          // Ensure filename has .pdf extension if not present
+          if (filename && !/\.(pdf|doc|docx)$/i.test(filename)) {
+            filename = `${filename}.pdf`;
+          }
+          
           link.download = filename;
           document.body.appendChild(link);
           link.click();

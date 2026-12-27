@@ -515,17 +515,44 @@ export const downloadResume = async (req: AuthRequest, res: Response, next: Next
       throw ApiError.forbidden('Not authorized to download this resume');
     }
 
-    // For Cloudinary URLs, redirect to the file
-    if (resume.fileUrl) {
-      // Set Content-Disposition header for download with proper filename
-      const filename = resume.originalName || `${(resume.user as any).firstName}_${(resume.user as any).lastName}_Resume.${resume.fileType}`;
-      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
-      
-      // Redirect to Cloudinary URL (browser will download with filename)
-      return res.redirect(resume.fileUrl);
+    if (!resume.fileUrl) {
+      throw ApiError.notFound('Resume file is no longer available on the server');
     }
 
-    throw ApiError.notFound('Resume file is no longer available on the server');
+    // Build proper filename with .pdf extension
+    let filename = resume.originalName || `${(resume.user as any).firstName}_${(resume.user as any).lastName}_Resume`;
+    
+    // Ensure filename ends with .pdf (unless it already has a valid extension)
+    const hasValidExtension = /\.(pdf|doc|docx)$/i.test(filename);
+    if (!hasValidExtension) {
+      filename = `${filename}.pdf`;
+    }
+
+    // Sanitize filename to prevent header injection
+    const safeFilename = filename.replace(/[^\w\s.-]/g, '_');
+
+    // Fetch file from Cloudinary (or local URL) as buffer
+    logger.info(`Downloading resume from: ${resume.fileUrl}`);
+    const fileResponse = await fetch(resume.fileUrl);
+
+    if (!fileResponse.ok) {
+      logger.error(`Failed to fetch resume from ${resume.fileUrl}: ${fileResponse.status} ${fileResponse.statusText}`);
+      throw ApiError.notFound('Resume file could not be retrieved from storage');
+    }
+
+    const arrayBuffer = await fileResponse.arrayBuffer();
+    const buffer = Buffer.from(arrayBuffer);
+
+    // Get content type from upstream response or fallback to application/pdf
+    const contentType = fileResponse.headers.get('content-type') || 'application/pdf';
+
+    // Set proper headers for download
+    res.setHeader('Content-Type', contentType);
+    res.setHeader('Content-Disposition', `attachment; filename="${safeFilename}"`);
+    res.setHeader('Content-Length', buffer.length.toString());
+
+    // Send the file buffer directly
+    res.send(buffer);
   } catch (error) {
     next(error);
   }
