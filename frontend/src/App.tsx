@@ -137,6 +137,7 @@ export default function App() {
 
           <Route element={<AuthGuard><RoleGuard roles={['admin']}><AdminLayout /></RoleGuard></AuthGuard>}>
             <Route path="/admin" element={<SuspenseWrap><AdminDashboard /></SuspenseWrap>} />
+            <Route path="/admin/job-seekers" element={<SuspenseWrap><AdminUsersPage /></SuspenseWrap>} />
             <Route path="/admin/users" element={<SuspenseWrap><AdminUsersPage /></SuspenseWrap>} />
             <Route path="/admin/employers" element={<SuspenseWrap><AdminEmployersPage /></SuspenseWrap>} />
             <Route path="/admin/jobs" element={<SuspenseWrap><AdminJobsPage /></SuspenseWrap>} />

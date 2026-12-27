@@ -6,13 +6,30 @@ import { useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { formatDistanceToNow } from 'date-fns';
+import { useLocation } from 'react-router-dom';
 
 export default function AdminUsersPage() {
+  const location = useLocation();
+  const queryClient = useQueryClient();
+  
+  // Check if we're on job-seekers route or if URL has role param
+  const isJobSeekersPage = location.pathname === '/admin/job-seekers';
+  const urlParams = new URLSearchParams(location.search);
+  const urlRoleParam = urlParams.get('role');
+  
   const [searchTerm, setSearchTerm] = useState('');
-  const [roleFilter, setRoleFilter] = useState('');
+  const [roleFilter, setRoleFilter] = useState(isJobSeekersPage ? 'jobseeker' : (urlRoleParam || ''));
   const [page, setPage] = useState(1);
   const [selectedUser, setSelectedUser] = useState<any>(null);
-  const queryClient = useQueryClient();
+
+  // Update roleFilter when route changes
+  useEffect(() => {
+    if (isJobSeekersPage) {
+      setRoleFilter('jobseeker');
+    } else if (urlRoleParam) {
+      setRoleFilter(urlRoleParam);
+    }
+  }, [isJobSeekersPage, urlRoleParam]);
 
   // Handle Escape key to close modal
   useEffect(() => {
@@ -100,12 +117,72 @@ export default function AdminUsersPage() {
   const users = data?.data || [];
   const pagination = data?.pagination;
 
+  // Calculate KPIs
+  const totalShown = users.length;
+  const activeVerified = users.filter((u: any) => u.isEmailVerified && !u.isBanned).length;
+  const bannedCount = users.filter((u: any) => u.isBanned).length;
+
+  // Determine page title and subtitle based on context
+  const getPageTitle = () => {
+    if (isJobSeekersPage) return 'Manage Job Seekers';
+    if (roleFilter === 'jobseeker') return 'Manage Job Seekers';
+    if (roleFilter === 'employer') return 'Manage Employers';
+    if (roleFilter === 'admin') return 'Manage Admins';
+    return 'Manage All Users';
+  };
+
+  const getPageSubtitle = () => {
+    if (isJobSeekersPage) return 'View and manage job seeker accounts, verification status, and access permissions';
+    if (roleFilter === 'jobseeker') return 'View and manage job seeker accounts, verification status, and access permissions';
+    if (roleFilter === 'employer') return 'View and manage employer accounts and company verifications';
+    if (roleFilter === 'admin') return 'View and manage admin accounts and permissions';
+    return 'View and manage all user accounts across the platform';
+  };
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <h1 className="text-2xl sm:text-3xl font-bold">Manage Users</h1>
-        <div className="text-sm text-muted-foreground">
-          {pagination?.total || 0} total users
+      {/* Header */}
+      <div>
+        <h1 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight">{getPageTitle()}</h1>
+        <p className="text-sm text-muted-foreground mt-1.5">{getPageSubtitle()}</p>
+      </div>
+
+      {/* KPI Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="bg-white dark:bg-gray-800 rounded-xl border border-border p-5">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Total Shown</p>
+              <p className="text-3xl font-bold text-foreground mt-2 tabular-nums">{totalShown}</p>
+            </div>
+            <div className="w-10 h-10 rounded-lg bg-indigo-100 dark:bg-indigo-900/30 flex items-center justify-center">
+              <Users className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-white dark:bg-gray-800 rounded-xl border border-border p-5">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Active / Verified</p>
+              <p className="text-3xl font-bold text-foreground mt-2 tabular-nums">{activeVerified}</p>
+            </div>
+            <div className="w-10 h-10 rounded-lg bg-green-100 dark:bg-green-900/30 flex items-center justify-center">
+              <CheckCircle className="w-5 h-5 text-green-600 dark:text-green-400" />
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-white dark:bg-gray-800 rounded-xl border border-border p-5">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Banned</p>
+              <p className="text-3xl font-bold text-foreground mt-2 tabular-nums">{bannedCount}</p>
+            </div>
+            <div className="w-10 h-10 rounded-lg bg-red-100 dark:bg-red-900/30 flex items-center justify-center">
+              <Ban className="w-5 h-5 text-red-600 dark:text-red-400" />
+            </div>
+          </div>
         </div>
       </div>
 
@@ -244,19 +321,22 @@ export default function AdminUsersPage() {
 
                     {/* Status Column */}
                     <td className="py-3 px-4">
-                      <div className="flex flex-col gap-1">
+                      <div className="flex flex-col gap-1.5">
                         {user.isEmailVerified && (
-                          <span className="inline-flex items-center w-fit text-xs bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 px-2.5 py-1 rounded-full font-medium">
+                          <span className="inline-flex items-center gap-1.5 w-fit text-xs bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 px-2.5 py-1 rounded-full font-medium border border-green-200 dark:border-green-800">
+                            <span className="w-1.5 h-1.5 rounded-full bg-green-600 dark:bg-green-400"></span>
                             Verified
                           </span>
                         )}
                         {user.isBanned && (
-                          <span className="inline-flex items-center w-fit text-xs bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400 px-2.5 py-1 rounded-full font-medium">
+                          <span className="inline-flex items-center gap-1.5 w-fit text-xs bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400 px-2.5 py-1 rounded-full font-medium border border-red-200 dark:border-red-800">
+                            <span className="w-1.5 h-1.5 rounded-full bg-red-600 dark:bg-red-400"></span>
                             Banned
                           </span>
                         )}
                         {!user.isActive && !user.isBanned && (
-                          <span className="inline-flex items-center w-fit text-xs bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-400 px-2.5 py-1 rounded-full font-medium">
+                          <span className="inline-flex items-center gap-1.5 w-fit text-xs bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-400 px-2.5 py-1 rounded-full font-medium border border-gray-200 dark:border-gray-700">
+                            <span className="w-1.5 h-1.5 rounded-full bg-gray-500"></span>
                             Inactive
                           </span>
                         )}
