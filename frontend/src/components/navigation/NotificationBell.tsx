@@ -6,6 +6,7 @@ import api from '@/lib/api';
 import { formatDistanceToNow } from 'date-fns';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
+import { useAuthStore } from '@/store/authStore';
 
 interface Notification {
   _id: string;
@@ -13,6 +14,7 @@ interface Notification {
   title: string;
   message: string;
   link?: string;
+  data?: Record<string, any>;
   isRead: boolean;
   priority: string;
   createdAt: string;
@@ -23,10 +25,78 @@ interface Notification {
   };
 }
 
+/**
+ * Resolves notification link based on user role and notification type.
+ * Fixes legacy/broken links saved in MongoDB to match current routing structure.
+ */
+function resolveNotificationLink(notification: Notification, userRole: string): string | undefined {
+  const { link, type, data } = notification;
+  
+  // If no link provided, generate fallback based on type
+  if (!link) {
+    const fallbackMap: Record<string, Record<string, string>> = {
+      jobseeker: {
+        'application_status_update': '/dashboard/applications',
+        'new_job_match': '/dashboard/recommendations',
+        'message_received': '/dashboard/messages',
+        'resume_parsed': '/dashboard/profile',
+        'system': '/dashboard/profile',
+      },
+      employer: {
+        'application_received': '/employer/applications',
+        'employer_verified': '/employer/dashboard',
+        'message_received': '/employer/messages',
+        'system': '/employer/profile',
+      },
+      admin: {
+        'system': '/admin',
+      },
+    };
+    
+    return fallbackMap[userRole]?.[type] || (userRole === 'employer' ? '/employer/dashboard' : '/dashboard');
+  }
+  
+  // Fix broken legacy links
+  // Pattern 1: /dashboard/applications/:id → role-specific fix
+  if (link.match(/^\/dashboard\/applications\/[a-f0-9]+$/i)) {
+    const applicationId = link.split('/').pop();
+    if (userRole === 'employer') {
+      return `/employer/applications/${applicationId}`;
+    }
+    // Job seekers: redirect to list page (no detail route exists)
+    return '/dashboard/applications';
+  }
+  
+  // Pattern 2: /profile → role-specific profile
+  if (link === '/profile') {
+    return userRole === 'employer' ? '/employer/profile' : '/dashboard/profile';
+  }
+  
+  // Pattern 3: Ensure role-prefixed routes match user role
+  if (link.startsWith('/employer/') && userRole !== 'employer') {
+    // Employer link for non-employer → redirect to their dashboard
+    return userRole === 'admin' ? '/admin' : '/dashboard';
+  }
+  
+  if (link.startsWith('/dashboard/') && userRole === 'employer') {
+    // Job seeker link for employer → redirect to employer dashboard
+    return '/employer/dashboard';
+  }
+  
+  if (link.startsWith('/admin/') && userRole !== 'admin') {
+    // Admin link for non-admin → redirect to their dashboard
+    return userRole === 'employer' ? '/employer/dashboard' : '/dashboard';
+  }
+  
+  // Link appears valid, return as-is
+  return link;
+}
+
 export default function NotificationBell() {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
+  const { user } = useAuthStore();
 
   // Fetch notifications
   const { data, isLoading } = useQuery({
@@ -194,24 +264,28 @@ export default function NotificationBell() {
                 </div>
               ) : (
                 <div className="divide-y divide-border">
-                  {notifications.map((notification: Notification) => (
-                    <div
-                      key={notification._id}
-                      className={cn(
-                        'p-3 sm:p-4 hover:bg-accent/50 transition-colors cursor-pointer',
-                        !notification.isRead && 'bg-brand-50/50 dark:bg-brand-950/20'
-                      )}
-                      onClick={() => handleNotificationClick(notification)}
-                    >
-                      {notification.link ? (
-                        <Link to={notification.link} className="block">
+                  {notifications.map((notification: Notification) => {
+                    const resolvedLink = resolveNotificationLink(notification, user?.role || 'jobseeker');
+                    
+                    return (
+                      <div
+                        key={notification._id}
+                        className={cn(
+                          'p-3 sm:p-4 hover:bg-accent/50 transition-colors cursor-pointer',
+                          !notification.isRead && 'bg-brand-50/50 dark:bg-brand-950/20'
+                        )}
+                        onClick={() => handleNotificationClick(notification)}
+                      >
+                        {resolvedLink ? (
+                          <Link to={resolvedLink} className="block">
+                            <NotificationContent notification={notification} getIcon={getNotificationIcon} />
+                          </Link>
+                        ) : (
                           <NotificationContent notification={notification} getIcon={getNotificationIcon} />
-                        </Link>
-                      ) : (
-                        <NotificationContent notification={notification} getIcon={getNotificationIcon} />
-                      )}
-                    </div>
-                  ))}
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>

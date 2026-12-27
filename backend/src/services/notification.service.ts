@@ -112,7 +112,7 @@ class NotificationService {
       type: 'application_received',
       title: 'New Application Received',
       message: `${applicantName} applied for ${jobTitle}`,
-      link: `/dashboard/applications/${applicationId}`,
+      link: `/employer/applications/${applicationId}`,
       data: { applicationId },
     });
   }
@@ -129,7 +129,7 @@ class NotificationService {
       type: 'application_status_update',
       title: 'Application Status Updated',
       message: `Your application for ${jobTitle} at ${companyName} is now ${status}`,
-      link: `/dashboard/applications/${applicationId}`,
+      link: `/dashboard/applications`,
       data: { applicationId, status },
       priority: status === 'accepted' ? 'high' : 'normal',
     });

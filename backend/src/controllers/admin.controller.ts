@@ -63,6 +63,7 @@ export const banUser = async (req: AuthRequest, res: Response, next: NextFunctio
       type: 'system',
       title: 'Account Suspended',
       message: `Your account has been suspended. Reason: ${reason}`,
+      link: user.role === 'employer' ? '/employer/profile' : '/dashboard/profile',
       channel: 'email',
     });
 
@@ -146,6 +147,7 @@ export const rejectEmployer = async (req: AuthRequest, res: Response, next: Next
       type: 'system',
       title: 'Verification Request Update',
       message: `Your verification request was not approved. Reason: ${reason || 'Verification requirements not met'}`,
+      link: '/employer/profile',
       priority: 'high',
     });
 

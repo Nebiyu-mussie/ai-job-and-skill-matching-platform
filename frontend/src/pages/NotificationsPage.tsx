@@ -7,6 +7,7 @@ import LoadingSpinner from '@/components/ui/LoadingSpinner';
 import toast from 'react-hot-toast';
 import { Link } from 'react-router-dom';
 import { cn } from '@/lib/utils';
+import { useAuthStore } from '@/store/authStore';
 
 interface Notification {
   _id: string;
@@ -14,6 +15,7 @@ interface Notification {
   title: string;
   message: string;
   link?: string;
+  data?: Record<string, any>;
   isRead: boolean;
   priority: string;
   createdAt: string;
@@ -24,8 +26,76 @@ interface Notification {
   };
 }
 
+/**
+ * Resolves notification link based on user role and notification type.
+ * Fixes legacy/broken links saved in MongoDB to match current routing structure.
+ */
+function resolveNotificationLink(notification: Notification, userRole: string): string | undefined {
+  const { link, type, data } = notification;
+  
+  // If no link provided, generate fallback based on type
+  if (!link) {
+    const fallbackMap: Record<string, Record<string, string>> = {
+      jobseeker: {
+        'application_status_update': '/dashboard/applications',
+        'new_job_match': '/dashboard/recommendations',
+        'message_received': '/dashboard/messages',
+        'resume_parsed': '/dashboard/profile',
+        'system': '/dashboard/profile',
+      },
+      employer: {
+        'application_received': '/employer/applications',
+        'employer_verified': '/employer/dashboard',
+        'message_received': '/employer/messages',
+        'system': '/employer/profile',
+      },
+      admin: {
+        'system': '/admin',
+      },
+    };
+    
+    return fallbackMap[userRole]?.[type] || (userRole === 'employer' ? '/employer/dashboard' : '/dashboard');
+  }
+  
+  // Fix broken legacy links
+  // Pattern 1: /dashboard/applications/:id → role-specific fix
+  if (link.match(/^\/dashboard\/applications\/[a-f0-9]+$/i)) {
+    const applicationId = link.split('/').pop();
+    if (userRole === 'employer') {
+      return `/employer/applications/${applicationId}`;
+    }
+    // Job seekers: redirect to list page (no detail route exists)
+    return '/dashboard/applications';
+  }
+  
+  // Pattern 2: /profile → role-specific profile
+  if (link === '/profile') {
+    return userRole === 'employer' ? '/employer/profile' : '/dashboard/profile';
+  }
+  
+  // Pattern 3: Ensure role-prefixed routes match user role
+  if (link.startsWith('/employer/') && userRole !== 'employer') {
+    // Employer link for non-employer → redirect to their dashboard
+    return userRole === 'admin' ? '/admin' : '/dashboard';
+  }
+  
+  if (link.startsWith('/dashboard/') && userRole === 'employer') {
+    // Job seeker link for employer → redirect to employer dashboard
+    return '/employer/dashboard';
+  }
+  
+  if (link.startsWith('/admin/') && userRole !== 'admin') {
+    // Admin link for non-admin → redirect to their dashboard
+    return userRole === 'employer' ? '/employer/dashboard' : '/dashboard';
+  }
+  
+  // Link appears valid, return as-is
+  return link;
+}
+
 export default function NotificationsPage() {
   const queryClient = useQueryClient();
+  const { user } = useAuthStore();
 
   // Fetch notifications
   const { data, isLoading } = useQuery({
@@ -149,75 +219,79 @@ export default function NotificationsPage() {
             </div>
           ) : (
             <div className="space-y-2">
-              {notifications.map((notification: Notification) => (
-                <motion.div
-                  key={notification._id}
-                  initial={{ opacity: 0, x: -20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  className={cn(
-                    'bg-card border border-border rounded-lg overflow-hidden hover:shadow-md transition-all border-l-4',
-                    getPriorityColor(notification.priority),
-                    !notification.isRead && 'bg-brand-50/30 dark:bg-brand-950/20'
-                  )}
-                >
-                  <div className="p-4 flex gap-4">
-                    {/* Icon */}
-                    <div className="flex-shrink-0 text-3xl">{getNotificationIcon(notification.type)}</div>
+              {notifications.map((notification: Notification) => {
+                const resolvedLink = resolveNotificationLink(notification, user?.role || 'jobseeker');
+                
+                return (
+                  <motion.div
+                    key={notification._id}
+                    initial={{ opacity: 0, x: -20 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    className={cn(
+                      'bg-card border border-border rounded-lg overflow-hidden hover:shadow-md transition-all border-l-4',
+                      getPriorityColor(notification.priority),
+                      !notification.isRead && 'bg-brand-50/30 dark:bg-brand-950/20'
+                    )}
+                  >
+                    <div className="p-4 flex gap-4">
+                      {/* Icon */}
+                      <div className="flex-shrink-0 text-3xl">{getNotificationIcon(notification.type)}</div>
 
-                    {/* Content */}
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-start justify-between gap-2 mb-1">
-                        <h3 className="font-semibold text-foreground">{notification.title}</h3>
+                      {/* Content */}
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-start justify-between gap-2 mb-1">
+                          <h3 className="font-semibold text-foreground">{notification.title}</h3>
+                          {!notification.isRead && (
+                            <div className="flex-shrink-0 h-2.5 w-2.5 bg-brand-600 rounded-full mt-1.5"></div>
+                          )}
+                        </div>
+                        <p className="text-sm text-muted-foreground mb-2">{notification.message}</p>
+                        <div className="flex items-center gap-4 text-xs text-muted-foreground">
+                          <span>{formatDistanceToNow(new Date(notification.createdAt), { addSuffix: true })}</span>
+                          {notification.priority !== 'normal' && (
+                            <span className="px-2 py-0.5 bg-muted rounded-full font-medium capitalize">
+                              {notification.priority}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Actions */}
+                      <div className="flex-shrink-0 flex items-start gap-2">
+                        {resolvedLink && (
+                          <Link
+                            to={resolvedLink}
+                            onClick={() => {
+                              if (!notification.isRead) {
+                                markAsReadMutation.mutate(notification._id);
+                              }
+                            }}
+                            className="px-3 py-1.5 text-sm bg-brand-600 text-white rounded-lg hover:bg-brand-700 transition-colors"
+                          >
+                            View
+                          </Link>
+                        )}
                         {!notification.isRead && (
-                          <div className="flex-shrink-0 h-2.5 w-2.5 bg-brand-600 rounded-full mt-1.5"></div>
+                          <button
+                            onClick={() => markAsReadMutation.mutate(notification._id)}
+                            className="p-1.5 text-muted-foreground hover:text-foreground hover:bg-accent rounded-lg transition-colors"
+                            title="Mark as read"
+                          >
+                            <Check className="w-4 h-4" />
+                          </button>
                         )}
-                      </div>
-                      <p className="text-sm text-muted-foreground mb-2">{notification.message}</p>
-                      <div className="flex items-center gap-4 text-xs text-muted-foreground">
-                        <span>{formatDistanceToNow(new Date(notification.createdAt), { addSuffix: true })}</span>
-                        {notification.priority !== 'normal' && (
-                          <span className="px-2 py-0.5 bg-muted rounded-full font-medium capitalize">
-                            {notification.priority}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Actions */}
-                    <div className="flex-shrink-0 flex items-start gap-2">
-                      {notification.link && (
-                        <Link
-                          to={notification.link}
-                          onClick={() => {
-                            if (!notification.isRead) {
-                              markAsReadMutation.mutate(notification._id);
-                            }
-                          }}
-                          className="px-3 py-1.5 text-sm bg-brand-600 text-white rounded-lg hover:bg-brand-700 transition-colors"
-                        >
-                          View
-                        </Link>
-                      )}
-                      {!notification.isRead && (
                         <button
-                          onClick={() => markAsReadMutation.mutate(notification._id)}
-                          className="p-1.5 text-muted-foreground hover:text-foreground hover:bg-accent rounded-lg transition-colors"
-                          title="Mark as read"
+                          onClick={() => deleteNotificationMutation.mutate(notification._id)}
+                          className="p-1.5 text-muted-foreground hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/20 rounded-lg transition-colors"
+                          title="Delete notification"
                         >
-                          <Check className="w-4 h-4" />
+                          <Trash2 className="w-4 h-4" />
                         </button>
-                      )}
-                      <button
-                        onClick={() => deleteNotificationMutation.mutate(notification._id)}
-                        className="p-1.5 text-muted-foreground hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/20 rounded-lg transition-colors"
-                        title="Delete notification"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                      </div>
                     </div>
-                  </div>
-                </motion.div>
-              ))}
+                  </motion.div>
+                );
+              })}
             </div>
           )}
         </motion.div>
