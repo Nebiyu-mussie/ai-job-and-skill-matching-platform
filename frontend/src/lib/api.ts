@@ -127,11 +127,18 @@ api.interceptors.response.use(
 
     // Handle 401 errors (Unauthorized)
     if (error.response?.status === 401) {
-      // DO NOT attempt token refresh for login/register endpoints
-      // A 401 on these means invalid credentials, not an expired session
-      if (originalRequest.url?.includes('/auth/login') || 
-          originalRequest.url?.includes('/auth/register')) {
-        console.log('Login/register failed with 401 - invalid credentials');
+      // DO NOT attempt token refresh for auth endpoints
+      // A 401/400 on these means invalid credentials/OTP, not an expired session
+      const authEndpoints = [
+        '/auth/login',
+        '/auth/register', 
+        '/auth/verify-otp',
+        '/auth/forgot-password',
+        '/auth/reset-password'
+      ];
+      
+      if (authEndpoints.some(endpoint => originalRequest.url?.includes(endpoint))) {
+        console.log('Auth endpoint failed - invalid credentials/OTP, not refreshing token');
         return Promise.reject(error);
       }
 
