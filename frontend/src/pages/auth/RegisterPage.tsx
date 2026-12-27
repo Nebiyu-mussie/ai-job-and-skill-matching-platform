@@ -119,14 +119,25 @@ export default function RegisterPage() {
       });
       const data = res.data.data;
       
+      // Verify we got required data
+      if (!data?.user || !data?.accessToken) {
+        throw new Error('Invalid response from server');
+      }
+      
       // Save auth state
       setAuth(data.user, data.accessToken);
       toast.success('Email verified successfully!');
       
       // Redirect based on role
       const userRole = data.user.role;
-      if (userRole === 'employer') navigate('/employer/dashboard');
-      else navigate('/dashboard');
+      if (userRole === 'employer') {
+        navigate('/employer/dashboard');
+      } else if (userRole === 'jobseeker') {
+        navigate('/dashboard');
+      } else {
+        // Fallback for any other role
+        navigate('/login');
+      }
     } catch (error: any) {
       console.error('OTP verification error:', error);
       toast.error(getErrorMessage(error));
@@ -135,6 +146,8 @@ export default function RegisterPage() {
       document.getElementById('otp-0')?.focus();
       return; // Prevent navigation on error
     } finally {
+      // This ALWAYS runs, even when catch block executes return
+      // Ensures button never gets stuck in loading state
       setIsVerifying(false);
     }
   };
