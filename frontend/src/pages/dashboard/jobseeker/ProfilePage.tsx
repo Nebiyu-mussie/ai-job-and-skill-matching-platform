@@ -23,9 +23,15 @@ interface Area {
 const schema = z.object({
   firstName: z.string().min(2),
   lastName: z.string().min(2),
-  headline: z.string().max(120).optional(),
+  headline: z.string().max(120).refine(
+    (val) => !val || val === '' || /^[A-Za-z\s\-/&,.|]+$/.test(val),
+    { message: 'Professional headline must contain letters only (no numbers)' }
+  ).optional(),
   bio: z.string().max(2000).optional(),
-  phone: z.string().optional(),
+  phone: z.string().refine(
+    (val) => !val || val === '' || /^(?:\+251[79]\d{8}|0[79]\d{8})$/.test(val),
+    { message: 'Enter a valid Ethiopian phone number (e.g., +251911223344 or 0911223344)' }
+  ).optional(),
   city: z.string().optional(),
   portfolio: z.string().refine(
     (val) => !val || val === '' || /^https?:\/\/.+/.test(val),
@@ -97,6 +103,12 @@ export default function ProfilePage() {
   const queryClient = useQueryClient();
   const [imageUploading, setImageUploading] = useState(false);
   
+  // Controlled state for validated fields
+  const [phoneValue, setPhoneValue] = useState((user as any)?.phone || '');
+  const [headlineValue, setHeadlineValue] = useState(user?.headline || '');
+  const [phoneError, setPhoneError] = useState('');
+  const [headlineError, setHeadlineError] = useState('');
+  
   // Fetch fresh profile data on mount
   useEffect(() => {
     const fetchFreshProfile = async () => {
@@ -110,6 +122,10 @@ export default function ProfilePage() {
           setSkills(freshUser.skills || []);
           setExperience(freshUser.experience || []);
           setEducation(freshUser.education || []);
+          
+          // Update controlled field values
+          setPhoneValue((freshUser as any)?.phone || '');
+          setHeadlineValue(freshUser?.headline || '');
         }
       } catch (error) {
         console.error('Failed to fetch fresh profile:', error);
@@ -172,7 +188,7 @@ export default function ProfilePage() {
   const [newEduEndDate, setNewEduEndDate] = useState('');
   const [newEduGrade, setNewEduGrade] = useState('');
 
-  const { register, handleSubmit, formState: { errors, isDirty } } = useForm<FormData>({
+  const { register, handleSubmit, formState: { errors, isDirty }, setValue, trigger } = useForm<FormData>({
     resolver: zodResolver(schema),
     defaultValues: {
       firstName: user?.firstName || '',
@@ -187,14 +203,102 @@ export default function ProfilePage() {
     },
   });
 
+  // Phone number validation and input restriction
+  const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    let value = e.target.value;
+    
+    // Strip all characters except digits and leading +
+    value = value.replace(/[^\d+]/g, '');
+    
+    // Allow only one + at the beginning
+    if (value.includes('+')) {
+      const parts = value.split('+');
+      value = '+' + parts.filter(p => p).join('').replace(/\D/g, '');
+    }
+    
+    // Enforce max length based on format
+    if (value.startsWith('+251')) {
+      value = value.slice(0, 13); // +251 + 9 digits
+    } else if (value.startsWith('0')) {
+      value = value.slice(0, 10); // 0 + 9 digits
+    } else if (value.startsWith('+')) {
+      value = value.slice(0, 13); // Allow +251 format
+    } else {
+      value = value.slice(0, 10); // Default to local format
+    }
+    
+    setPhoneValue(value);
+    setValue('phone', value, { shouldValidate: false });
+    
+    // Clear error on change
+    if (phoneError) setPhoneError('');
+  };
+
+  const validatePhone = () => {
+    if (!phoneValue || phoneValue === '') {
+      setPhoneError('');
+      return true;
+    }
+    
+    const ethiopianPhoneRegex = /^(?:\+251[79]\d{8}|0[79]\d{8})$/;
+    if (!ethiopianPhoneRegex.test(phoneValue)) {
+      setPhoneError('Enter a valid Ethiopian phone number (e.g., +251911223344 or 0911223344)');
+      return false;
+    }
+    
+    setPhoneError('');
+    return true;
+  };
+
+  // Professional headline validation and input restriction
+  const handleHeadlineChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    let value = e.target.value;
+    
+    // Strip all numeric digits (0-9)
+    value = value.replace(/\d/g, '');
+    
+    // Enforce max length (120 chars as per schema)
+    value = value.slice(0, 120);
+    
+    setHeadlineValue(value);
+    setValue('headline', value, { shouldValidate: false });
+    
+    // Clear error on change
+    if (headlineError) setHeadlineError('');
+  };
+
+  const validateHeadline = () => {
+    if (!headlineValue || headlineValue === '') {
+      setHeadlineError('');
+      return true;
+    }
+    
+    const headlineRegex = /^[A-Za-z\s\-/&,.|]+$/;
+    if (!headlineRegex.test(headlineValue)) {
+      setHeadlineError('Professional headline must contain letters only (no numbers)');
+      return false;
+    }
+    
+    setHeadlineError('');
+    return true;
+  };
+
   const updateMutation = useMutation({
     mutationFn: async (data: FormData) => {
+      // Validate phone and headline before submission
+      const isPhoneValid = validatePhone();
+      const isHeadlineValid = validateHeadline();
+      
+      if (!isPhoneValid || !isHeadlineValid) {
+        throw new Error('Please fix validation errors before saving');
+      }
+      
       const payload = {
         firstName: data.firstName,
         lastName: data.lastName,
-        headline: data.headline,
+        headline: headlineValue || undefined,
         bio: data.bio,
-        phone: data.phone,
+        phone: phoneValue || undefined,
         location: data.city ? { city: data.city, country: 'Ethiopia' } : undefined,
         portfolio: data.portfolio,
         linkedIn: data.linkedIn,
@@ -462,8 +566,17 @@ export default function ProfilePage() {
           </div>
           <div>
             <label className="block text-sm font-medium text-foreground mb-1.5">Professional Headline</label>
-            <input {...register('headline')} placeholder="e.g. Senior Software Engineer at Ethio Telecom" className="input-field" />
-            <p className="text-xs text-muted-foreground mt-1">This shows below your name on your profile.</p>
+            <input 
+              value={headlineValue}
+              onChange={handleHeadlineChange}
+              onBlur={validateHeadline}
+              placeholder="e.g. Senior Software Engineer at Ethio Telecom" 
+              className="input-field" 
+            />
+            {headlineError && <p className="text-xs text-destructive mt-1">{headlineError}</p>}
+            {!headlineError && (
+              <p className="text-xs text-muted-foreground mt-1">This shows below your name on your profile. Letters, spaces, and punctuation only.</p>
+            )}
           </div>
           <div>
             <label className="block text-sm font-medium text-foreground mb-1.5">Bio / Summary</label>
@@ -479,7 +592,17 @@ export default function ProfilePage() {
               <label className="block text-sm font-medium text-foreground mb-1.5">
                 <Phone className="w-3.5 h-3.5 inline mr-1.5" />Phone
               </label>
-              <input {...register('phone')} placeholder="+251 9XX XXX XXXX" className="input-field" />
+              <input 
+                value={phoneValue}
+                onChange={handlePhoneChange}
+                onBlur={validatePhone}
+                placeholder="+251911223344 or 0911223344" 
+                className="input-field" 
+              />
+              {phoneError && <p className="text-xs text-destructive mt-1">{phoneError}</p>}
+              {!phoneError && phoneValue && (
+                <p className="text-xs text-muted-foreground mt-1">✓ Valid Ethiopian phone number</p>
+              )}
             </div>
             <div>
               <label className="block text-sm font-medium text-foreground mb-1.5">
