@@ -133,6 +133,7 @@ export default function RegisterPage() {
       // Clear OTP on error
       setOtp(['', '', '', '', '', '']);
       document.getElementById('otp-0')?.focus();
+      return; // Prevent navigation on error
     } finally {
       setIsVerifying(false);
     }

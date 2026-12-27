@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { useEffect } from 'react';
 import api from '@/lib/api';
-import { Briefcase, Users, FileText, TrendingUp, AlertCircle, LogIn, CheckCircle, Clock, XCircle } from 'lucide-react';
+import { Briefcase, Users, FileText, TrendingUp, AlertCircle, LogIn, CheckCircle, Clock, XCircle, Building2 } from 'lucide-react';
 import LoadingSpinner from '@/components/ui/LoadingSpinner';
 import { useAuthStore } from '@/store/authStore';
 
@@ -70,9 +70,34 @@ export default function EmployerDashboard() {
 
   if (isError) {
     const errorMessage = (error as any)?.message || 'Unable to fetch analytics data';
-    const is401 = (error as any)?.response?.status === 401 || 
+    const statusCode = (error as any)?.response?.status;
+    const is401 = statusCode === 401 || 
                   errorMessage.includes('Session expired') ||
                   errorMessage.includes('Unauthorized');
+    const is404 = statusCode === 404;
+
+    // Handle 404 - New employer without company profile
+    if (is404) {
+      return (
+        <div className="flex items-center justify-center min-h-[400px]">
+          <div className="max-w-md w-full bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-8 text-center shadow-sm">
+            <div className="w-16 h-16 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center mx-auto mb-4">
+              <Building2 className="h-8 w-8 text-blue-600 dark:text-blue-400" />
+            </div>
+            <h3 className="text-xl font-semibold mb-2">Complete Your Company Profile</h3>
+            <p className="text-muted-foreground mb-6">
+              Welcome! To get started with posting jobs and managing applications, please complete your company profile first.
+            </p>
+            <button
+              onClick={() => navigate('/employer/profile')}
+              className="w-full px-6 py-2.5 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors font-medium"
+            >
+              Set Up Company Profile
+            </button>
+          </div>
+        </div>
+      );
+    }
 
     return (
       <div className="flex items-center justify-center min-h-[400px]">
