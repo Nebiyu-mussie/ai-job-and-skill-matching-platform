@@ -33,38 +33,72 @@ export interface AuthTokens {
 class AuthService {
   async register(data: RegisterDTO): Promise<IUser> {
     const existingUser = await User.findOne({ email: data.email.toLowerCase() });
-    if (existingUser) {
+    
+    // If user exists and is already verified, block registration
+    if (existingUser && existingUser.isEmailVerified) {
       throw ApiError.conflict('An account with this email already exists');
     }
 
-    const user = await User.create({
-      firstName: data.firstName,
-      lastName: data.lastName,
-      email: data.email.toLowerCase(),
-      password: data.password,
-      role: data.role || 'jobseeker',
-      phone: data.phone,
-      location: data.city ? { city: data.city, country: 'Ethiopia' } : undefined,
-      isEmailVerified: false, // Start as unverified
-    });
-
+    let user: IUser;
     let employerId: any = null;
+    let isReRegistration = false;
 
-    // Create employer profile if role is employer
-    if (data.role === 'employer' && data.companyName) {
-      const employer = await Employer.create({
-        user: user._id,
-        companyName: data.companyName,
-        industry: data.industry || 'Technology',
-        location: { city: data.city || 'Addis Ababa', country: 'Ethiopia' },
-        contactEmail: data.email,
+    // If user exists but is NOT verified, allow re-registration
+    if (existingUser && !existingUser.isEmailVerified) {
+      console.log('🔄 Re-registration for unverified email:', existingUser.email);
+      isReRegistration = true;
+      
+      // Update existing user with new registration data
+      existingUser.firstName = data.firstName;
+      existingUser.lastName = data.lastName;
+      existingUser.password = data.password; // Will be hashed by pre-save hook
+      existingUser.role = data.role || 'jobseeker';
+      existingUser.phone = data.phone;
+      existingUser.location = data.city ? { city: data.city, country: 'Ethiopia' } : existingUser.location;
+      
+      user = existingUser;
+    } else {
+      // Create new user
+      user = await User.create({
+        firstName: data.firstName,
+        lastName: data.lastName,
+        email: data.email.toLowerCase(),
+        password: data.password,
+        role: data.role || 'jobseeker',
+        phone: data.phone,
+        location: data.city ? { city: data.city, country: 'Ethiopia' } : undefined,
+        isEmailVerified: false, // Start as unverified
       });
-      employerId = employer._id;
-      user.employer = employer._id;
-      await user.save();
     }
 
-    // Generate and save OTP
+    // Create or update employer profile if role is employer
+    if (data.role === 'employer' && data.companyName) {
+      if (user.employer) {
+        // Update existing employer profile
+        const existingEmployer = await Employer.findById(user.employer);
+        if (existingEmployer) {
+          existingEmployer.companyName = data.companyName;
+          existingEmployer.industry = data.industry || 'Technology';
+          existingEmployer.location = { city: data.city || 'Addis Ababa', country: 'Ethiopia' };
+          existingEmployer.contactEmail = data.email;
+          await existingEmployer.save();
+          employerId = existingEmployer._id;
+        }
+      } else {
+        // Create new employer profile
+        const employer = await Employer.create({
+          user: user._id,
+          companyName: data.companyName,
+          industry: data.industry || 'Technology',
+          location: { city: data.city || 'Addis Ababa', country: 'Ethiopia' },
+          contactEmail: data.email,
+        });
+        employerId = employer._id;
+        user.employer = employer._id;
+      }
+    }
+
+    // Generate and save fresh OTP
     const otp = user.generateOTP();
     await user.save({ validateBeforeSave: false });
 
@@ -76,20 +110,24 @@ class AuthService {
       console.error('❌ Failed to send OTP email:', emailError);
       console.log('🔢 OTP Code for debugging:', otp);
       
-      // DATABASE ROLLBACK: Delete created records if email fails
-      console.log('🗑️  Rolling back database: deleting user and employer profile...');
-      
-      // Delete employer profile if it was created
-      if (employerId) {
-        await Employer.findByIdAndDelete(employerId);
-        console.log('   ✅ Employer profile deleted');
+      // DATABASE ROLLBACK: Only delete if this was a NEW registration (not re-registration)
+      if (!isReRegistration) {
+        console.log('🗑️  Rolling back database: deleting user and employer profile...');
+        
+        // Delete employer profile if it was created
+        if (employerId) {
+          await Employer.findByIdAndDelete(employerId);
+          console.log('   ✅ Employer profile deleted');
+        }
+        
+        // Delete the user account
+        await User.findByIdAndDelete(user._id);
+        console.log('   ✅ User account deleted');
+        
+        console.log('✅ Database rollback complete - user can retry registration');
+      } else {
+        console.log('⚠️  Email failed but keeping unverified user (re-registration attempt)');
       }
-      
-      // Delete the user account
-      await User.findByIdAndDelete(user._id);
-      console.log('   ✅ User account deleted');
-      
-      console.log('✅ Database rollback complete - user can retry registration');
       
       throw ApiError.internal('Failed to send verification email. Please try again.');
     }
