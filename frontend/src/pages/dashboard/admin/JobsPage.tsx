@@ -36,26 +36,8 @@ export default function AdminJobsPage() {
     },
   });
 
-  const handleDelete = (jobId: string, jobTitle: string) => {
-    if (confirm(`Are you sure you want to delete "${jobTitle}"? This action cannot be undone.`)) {
-      deleteMutation.mutate(jobId);
-    }
-  };
-
-  if (isLoading) return <LoadingSpinner fullScreen />;
-
-  if (error) {
-    return (
-      <div className="space-y-6">
-        <h1 className="text-3xl font-bold">Manage Jobs</h1>
-        <div className="text-center py-12 text-red-600">
-          Failed to load jobs. Please try again later.
-        </div>
-      </div>
-    );
-  }
-
-  const allJobs = data?.data || [];
+  // Prepare data for filtering and display - must be before any early returns
+  const allJobs = Array.isArray(data?.data) ? data.data : [];
 
   // Client-side filtering
   const filteredJobs = useMemo(() => {
@@ -96,6 +78,25 @@ export default function AdminJobsPage() {
   const totalJobs = allJobs.length;
   const activeJobs = allJobs.filter((j: any) => j.status === 'active').length;
   const totalApplications = allJobs.reduce((sum: number, j: any) => sum + (j.applicationCount || 0), 0);
+
+  const handleDelete = (jobId: string, jobTitle: string) => {
+    if (confirm(`Are you sure you want to delete "${jobTitle}"? This action cannot be undone.`)) {
+      deleteMutation.mutate(jobId);
+    }
+  };
+
+  if (isLoading) return <LoadingSpinner fullScreen />;
+
+  if (error) {
+    return (
+      <div className="space-y-6">
+        <h1 className="text-3xl font-bold">Manage Jobs</h1>
+        <div className="text-center py-12 text-red-600">
+          Failed to load jobs. Please try again later.
+        </div>
+      </div>
+    );
+  }
 
   // Reset page when filters change
   const handleFilterChange = (filterSetter: (value: string) => void, value: string) => {

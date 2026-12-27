@@ -31,6 +31,28 @@ class ErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     console.error('ErrorBoundary caught an error:', error, errorInfo);
+    
+    // Auto-recover from stale lazy-loaded chunks (after deployments)
+    const errorMessage = error.message || '';
+    const isChunkLoadError = 
+      errorMessage.includes('Failed to fetch dynamically imported module') ||
+      errorMessage.includes('Importing a module script failed') ||
+      errorMessage.includes('error loading dynamically imported module');
+    
+    if (isChunkLoadError) {
+      const hasReloaded = sessionStorage.getItem('chunk-load-error-reloaded');
+      
+      if (!hasReloaded) {
+        console.log('Stale chunk detected, reloading page once...');
+        sessionStorage.setItem('chunk-load-error-reloaded', 'true');
+        window.location.reload();
+        return;
+      } else {
+        // Already reloaded once, clear flag and show error
+        sessionStorage.removeItem('chunk-load-error-reloaded');
+      }
+    }
+    
     this.setState({
       error,
       errorInfo,
