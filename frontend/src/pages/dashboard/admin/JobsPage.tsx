@@ -18,7 +18,7 @@ export default function AdminJobsPage() {
   const { data, isLoading, error } = useQuery({
     queryKey: ['admin-jobs'],
     queryFn: async () => {
-      const response = await api.get('/jobs?limit=1000'); // Get all jobs for client-side filtering
+      const response = await api.get('/admin/jobs'); // Use admin endpoint to get all jobs
       return response.data;
     },
   });
@@ -272,7 +272,7 @@ export default function AdminJobsPage() {
                           <div className="min-w-0">
                             <p className="font-medium text-sm text-foreground truncate">{job.title}</p>
                             <p className="text-xs text-muted-foreground truncate">
-                              {job.employer?.companyName || 'Unknown Company'}
+                              {job.employer?.companyName || job.company?.name || 'Company'}
                             </p>
                           </div>
                         </div>

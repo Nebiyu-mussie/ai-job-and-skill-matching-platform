@@ -342,6 +342,40 @@ export const getPendingVerifications = async (req: AuthRequest, res: Response, n
   }
 };
 
+export const getAdminJobs = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    if (!req.user || req.user.role !== 'admin') throw ApiError.forbidden();
+
+    const { page, limit, skip } = getPaginationParams(req.query);
+    const { search, status, jobType } = req.query;
+
+    const filter: any = {};
+    
+    if (search) {
+      filter.$or = [
+        { title: { $regex: search, $options: 'i' } },
+        { 'location.city': { $regex: search, $options: 'i' } },
+      ];
+    }
+    if (status) filter.status = status;
+    if (jobType) filter.jobType = jobType;
+
+    const [jobs, total] = await Promise.all([
+      Job.find(filter)
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .populate('employer', 'companyName logo')
+        .lean(),
+      Job.countDocuments(filter),
+    ]);
+
+    ApiResponse.paginated(res, jobs, buildPaginationMeta(total, page, limit));
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const deleteJob = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
     if (!req.user || req.user.role !== 'admin') throw ApiError.forbidden();

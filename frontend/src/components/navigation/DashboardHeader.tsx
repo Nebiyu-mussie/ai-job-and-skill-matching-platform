@@ -56,7 +56,8 @@ export default function DashboardHeader() {
         </div>
       )}
 
-      <div className={cn("flex items-center gap-2", !isAdminPanel && "ml-auto")}>
+      {/* Push to right side */}
+      <div className="flex items-center gap-2 ml-auto">
         <button
           onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
           className="w-9 h-9 flex items-center justify-center rounded-lg hover:bg-accent transition-colors"

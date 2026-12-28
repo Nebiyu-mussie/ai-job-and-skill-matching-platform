@@ -13,10 +13,10 @@ export default function AdminLayout() {
       <div
         className={cn(
           'flex-1 flex flex-col min-w-0 transition-all duration-300',
-          // On mobile: full width
+          // On mobile: full width when sidebar closed
           // On desktop: offset by sidebar width
-          'w-full lg:ml-20',
-          sidebarOpen && 'lg:ml-64'
+          'w-full',
+          sidebarOpen ? 'lg:ml-64' : 'lg:ml-20'
         )}
       >
         <DashboardHeader />
