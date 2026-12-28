@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect } from 'react';
 import {
   LayoutDashboard, User, FileText, Briefcase, Bookmark, Target,
@@ -68,14 +68,16 @@ export default function DashboardSidebar() {
       )}
 
       {/* Mobile: slide-in drawer, Desktop: collapsible sidebar */}
-      <motion.aside
-        initial={false}
-        animate={{
-          x: sidebarOpen ? 0 : window.innerWidth < 1024 ? -256 : 0,
-          width: window.innerWidth < 1024 ? 256 : (sidebarOpen ? 256 : 80)
-        }}
-        transition={{ duration: 0.3, ease: 'easeInOut' }}
-        className="fixed left-0 top-0 bottom-0 z-50 lg:z-30 flex flex-col bg-card border-r border-border overflow-hidden w-64 lg:w-auto"
+      <aside
+        className={cn(
+          'fixed left-0 top-0 bottom-0 z-50 flex flex-col bg-card border-r border-border overflow-hidden transition-all duration-300 ease-in-out',
+          'w-64 lg:w-64',
+          // Mobile: slide in from left
+          sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0',
+          // Desktop: always visible, can collapse to icon bar
+          'lg:z-30',
+          !sidebarOpen && 'lg:w-20'
+        )}
       >
         {/* Header */}
         <div className="h-16 flex items-center justify-between px-4 border-b border-border flex-shrink-0">
@@ -206,7 +208,7 @@ export default function DashboardSidebar() {
             </AnimatePresence>
           </button>
         </div>
-      </motion.aside>
+      </aside>
     </>
   );
 }

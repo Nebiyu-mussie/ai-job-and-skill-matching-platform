@@ -92,17 +92,27 @@ export default function RecommendedJobCard({ job }: JobCardProps) {
   };
 
   // Safe extraction of company info
-  const companyName = job?.employer?.companyName || job?.company?.name || 'Company';
+  const companyName = job?.employer?.companyName || job?.companyName || '';
   const location = formatLocation(job?.location);
   const jobType = job?.jobType || 'Full-time';
   const title = job?.title || 'Job Title';
   const createdAt = job?.createdAt || new Date().toISOString();
   
-  // Safe salary extraction with number checks
+  // Safe salary extraction with number checks and currency
+  const currency = job?.salary?.currency || 'ETB';
   const salaryMin = typeof job?.salary?.min === 'number' ? job.salary.min : 
                     typeof job?.salaryRange?.min === 'number' ? job.salaryRange.min : null;
   const salaryMax = typeof job?.salary?.max === 'number' ? job.salary.max :
                     typeof job?.salaryRange?.max === 'number' ? job.salaryRange.max : null;
+  
+  // Format salary with proper currency
+  const formatSalary = (amount: number | null) => {
+    if (amount === null) return '';
+    if (currency === 'ETB') {
+      return `${currency} ${(amount / 1000).toFixed(0)}K`;
+    }
+    return `${currency} ${amount.toLocaleString()}`;
+  };
 
   return (
     <div className="border rounded-lg hover:shadow-lg transition bg-card">
@@ -135,7 +145,7 @@ export default function RecommendedJobCard({ job }: JobCardProps) {
             <div className="flex items-center gap-1">
               <DollarSign className="h-4 w-4" />
               <span>
-                {salaryMin !== null ? `$${salaryMin.toLocaleString()}` : ''}{salaryMin !== null && salaryMax !== null ? ' - ' : ''}{salaryMax !== null ? `$${salaryMax.toLocaleString()}` : ''}
+                {salaryMin !== null ? formatSalary(salaryMin) : ''}{salaryMin !== null && salaryMax !== null ? ' - ' : ''}{salaryMax !== null ? formatSalary(salaryMax) : ''}
               </span>
             </div>
           )}

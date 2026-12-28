@@ -15,6 +15,9 @@ export default function DashboardHeader() {
 
   // Check if we're in admin panel
   const isAdminPanel = location.pathname.startsWith('/admin');
+  
+  // Check if user is job seeker for placeholder
+  const isJobSeeker = user?.role === 'jobseeker';
 
   const handleSearch = () => {
     const trimmedQuery = searchQuery.trim();
@@ -46,7 +49,7 @@ export default function DashboardHeader() {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <input
               type="text"
-              placeholder="Search jobs, candidates..."
+              placeholder={isJobSeeker ? "Search jobs..." : "Search jobs, candidates..."}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               onKeyDown={handleKeyDown}

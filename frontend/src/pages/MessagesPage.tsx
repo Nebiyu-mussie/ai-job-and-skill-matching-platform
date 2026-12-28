@@ -134,7 +134,7 @@ export default function MessagesPage() {
   }
 
   return (
-    <div className="h-[calc(100vh-4rem)] flex bg-background">
+    <div className="h-[calc(100vh-5rem)] flex bg-background">
       {/* Left Pane - Conversation List */}
       <div
         className={cn(

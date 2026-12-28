@@ -750,7 +750,7 @@ export default function ProfilePage() {
                 <select
                   value={newSkillLevel}
                   onChange={(e) => setNewSkillLevel(e.target.value as any)}
-                  className="input-field"
+                  className="input-field appearance-none"
                 >
                   <option value="beginner">Beginner</option>
                   <option value="intermediate">Intermediate</option>
@@ -1082,10 +1082,10 @@ export default function ProfilePage() {
                     <div className="flex-1">
                       <h3 className="font-semibold text-foreground">{edu.degree}</h3>
                       <p className="text-sm text-muted-foreground">{edu.institution}</p>
-                      <p className="text-sm text-muted-foreground mt-0.5">
+                      <p className="text-sm text-muted-foreground mt-1">
                         Field of Study: {edu.fieldOfStudy}
                       </p>
-                      <p className="text-xs text-muted-foreground mt-1">
+                      <p className="text-xs text-muted-foreground mt-1.5">
                         {new Date(edu.startDate).toLocaleDateString('en-US', { year: 'numeric', month: 'short' })} - {' '}
                         {edu.endDate ? new Date(edu.endDate).toLocaleDateString('en-US', { year: 'numeric', month: 'short' }) : 'Present'}
                       </p>
