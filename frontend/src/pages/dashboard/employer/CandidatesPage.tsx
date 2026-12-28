@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import api from '@/lib/api';
 import LoadingSpinner from '@/components/ui/LoadingSpinner';
-import { Search, Briefcase, MapPin, User as UserIcon, Mail, X, GraduationCap, Calendar } from 'lucide-react';
+import { Search, Briefcase, MapPin, User as UserIcon, Mail, X, GraduationCap, Calendar, Award } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 
@@ -103,12 +103,21 @@ export default function CandidatesPage() {
           {candidates.map((candidate: any) => {
             const totalExperience = candidate.experience?.length || 0;
             const totalEducation = candidate.education?.length || 0;
+            const hasMatchScore = candidate.matchScore && candidate.matchScore > 0;
             
             return (
               <div
                 key={candidate._id}
-                className="card p-6 hover:shadow-lg transition hover:border-primary"
+                className="card p-6 hover:shadow-lg transition hover:border-primary relative"
               >
+                {/* Match Badge */}
+                {hasMatchScore && (
+                  <div className="absolute top-4 right-4 flex items-center gap-1 bg-gradient-to-r from-primary to-primary/80 text-white px-3 py-1.5 rounded-full text-xs font-semibold shadow-md">
+                    <Award className="h-3.5 w-3.5" />
+                    <span>{candidate.matchScore}% Match</span>
+                  </div>
+                )}
+
                 <div className="flex items-start gap-4 mb-4">
                   <div className="relative w-16 h-16 rounded-full overflow-hidden flex-shrink-0 bg-gray-200 flex items-center justify-center">
                     {candidate.profileImage ? (
@@ -139,6 +148,20 @@ export default function CandidatesPage() {
                     )}
                   </div>
                 </div>
+
+                {/* Match Info */}
+                {hasMatchScore && candidate.matchedJobTitle && (
+                  <div className="mb-3 p-2 bg-primary/5 border border-primary/20 rounded-lg">
+                    <p className="text-xs text-muted-foreground">
+                      <span className="font-semibold text-primary">Best match:</span> {candidate.matchedJobTitle}
+                    </p>
+                    {candidate.matchedSkillCount > 0 && (
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        {candidate.matchedSkillCount} required skill{candidate.matchedSkillCount !== 1 ? 's' : ''} matched
+                      </p>
+                    )}
+                  </div>
+                )}
                 
                 {candidate.bio && (
                   <p className="text-sm text-muted-foreground mb-3 line-clamp-2">

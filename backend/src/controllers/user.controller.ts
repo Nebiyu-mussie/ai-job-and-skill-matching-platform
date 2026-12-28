@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { User } from '../models/User.model';
 import { Application } from '../models/Application.model';
+import { Job } from '../models/Job.model';
 import { ApiResponse, getPaginationParams, buildPaginationMeta } from '../utils/ApiResponse';
 import { ApiError } from '../utils/ApiError';
 import { AuthRequest } from '../middleware/auth.middleware';
@@ -252,17 +253,85 @@ export const searchCandidates = async (req: AuthRequest, res: Response, next: Ne
       }
     }
 
+    // Fetch all candidates first
     const [users, total] = await Promise.all([
       User.find(filter)
         .select('firstName lastName profileImage headline bio skills experience education location createdAt profileCompleteness')
-        .sort({ profileCompleteness: -1, createdAt: -1 })
-        .skip(skip)
-        .limit(limit)
         .lean(),
       User.countDocuments(filter),
     ]);
 
-    ApiResponse.paginated(res, users, buildPaginationMeta(total, page, limit));
+    // Compute match scores if the user is an employer
+    let rankedUsers = users;
+    if (req.user.role === 'employer' && req.user.employer) {
+      // Fetch employer's active jobs with required skills
+      const employerJobs = await Job.find({
+        employer: req.user.employer,
+        status: 'active',
+        $or: [
+          { applicationDeadline: { $exists: false } },
+          { applicationDeadline: null },
+          { applicationDeadline: { $gte: new Date() } }
+        ]
+      })
+        .select('title requiredSkills')
+        .lean();
+
+      if (employerJobs.length > 0) {
+        // Compute match scores for each candidate
+        rankedUsers = users.map((candidate: any) => {
+          const candidateSkills = (candidate.skills || []).map((s: any) => 
+            s.name.toLowerCase().trim()
+          );
+
+          let bestMatchScore = 0;
+          let bestJobTitle = '';
+          let bestMatchedSkills: string[] = [];
+
+          // Find best match across all employer's active jobs
+          employerJobs.forEach((job) => {
+            const jobRequiredSkills = (job.requiredSkills || [])
+              .filter((s: any) => s.isRequired)
+              .map((s: any) => s.name.toLowerCase().trim());
+
+            if (jobRequiredSkills.length === 0) return;
+
+            const matchedSkills = jobRequiredSkills.filter((reqSkill) =>
+              candidateSkills.includes(reqSkill)
+            );
+
+            const matchPercentage = Math.round(
+              (matchedSkills.length / jobRequiredSkills.length) * 100
+            );
+
+            if (matchPercentage > bestMatchScore) {
+              bestMatchScore = matchPercentage;
+              bestJobTitle = job.title;
+              bestMatchedSkills = matchedSkills;
+            }
+          });
+
+          return {
+            ...candidate,
+            matchScore: bestMatchScore,
+            matchedJobTitle: bestJobTitle,
+            matchedSkillCount: bestMatchedSkills.length,
+          };
+        });
+
+        // Sort by match score (desc), then matched skill count (desc), then profile completeness (desc)
+        rankedUsers.sort((a: any, b: any) => {
+          if (b.matchScore !== a.matchScore) return b.matchScore - a.matchScore;
+          if (b.matchedSkillCount !== a.matchedSkillCount) return b.matchedSkillCount - a.matchedSkillCount;
+          return (b.profileCompleteness || 0) - (a.profileCompleteness || 0);
+        });
+      }
+    }
+
+    // Apply pagination after ranking
+    const paginatedUsers = rankedUsers.slice(skip, skip + limit);
+
+    ApiResponse.paginated(res, paginatedUsers, buildPaginationMeta(total, page, limit));
   } catch (error) {
     next(error);
   }
