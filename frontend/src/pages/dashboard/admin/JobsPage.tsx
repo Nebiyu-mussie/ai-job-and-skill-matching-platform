@@ -16,9 +16,25 @@ export default function AdminJobsPage() {
   const itemsPerPage = 10;
 
   const { data, isLoading, error } = useQuery({
-    queryKey: ['admin-jobs'],
+    queryKey: ['admin-jobs', page, searchTerm, statusFilter, jobTypeFilter],
     queryFn: async () => {
-      const response = await api.get('/admin/jobs'); // Use admin endpoint to get all jobs
+      const params = new URLSearchParams();
+      params.append('page', String(page));
+      params.append('limit', String(itemsPerPage));
+      if (searchTerm) params.append('search', searchTerm);
+      if (statusFilter) params.append('status', statusFilter);
+      if (jobTypeFilter) params.append('jobType', jobTypeFilter);
+      
+      const response = await api.get(`/admin/jobs?${params.toString()}`);
+      return response.data;
+    },
+  });
+
+  // Fetch all jobs stats for KPIs (without filters, just get totals)
+  const { data: statsData } = useQuery({
+    queryKey: ['admin-jobs-stats'],
+    queryFn: async () => {
+      const response = await api.get('/admin/jobs?limit=1000'); // Get all for stats
       return response.data;
     },
   });
@@ -37,47 +53,17 @@ export default function AdminJobsPage() {
   });
 
   // Prepare data for filtering and display - must be before any early returns
-  const allJobs = Array.isArray(data?.data) ? data.data : [];
+  const paginatedJobs = Array.isArray(data?.data) ? data.data : [];
+  const pagination = data?.pagination || {};
+  const totalPages = pagination.totalPages || 1;
+  
+  // Use statsData for KPIs
+  const allJobsForStats = Array.isArray(statsData?.data) ? statsData.data : [];
 
-  // Client-side filtering
-  const filteredJobs = useMemo(() => {
-    let filtered = [...allJobs];
-
-    // Search filter
-    if (searchTerm) {
-      const searchLower = searchTerm.toLowerCase();
-      filtered = filtered.filter((job: any) => 
-        job.title?.toLowerCase().includes(searchLower) ||
-        job.employer?.companyName?.toLowerCase().includes(searchLower) ||
-        job.location?.city?.toLowerCase().includes(searchLower) ||
-        job.location?.country?.toLowerCase().includes(searchLower)
-      );
-    }
-
-    // Status filter
-    if (statusFilter) {
-      filtered = filtered.filter((job: any) => job.status === statusFilter);
-    }
-
-    // Job type filter
-    if (jobTypeFilter) {
-      filtered = filtered.filter((job: any) => job.jobType === jobTypeFilter);
-    }
-
-    return filtered;
-  }, [allJobs, searchTerm, statusFilter, jobTypeFilter]);
-
-  // Pagination
-  const totalItems = filteredJobs.length;
-  const totalPages = Math.ceil(totalItems / itemsPerPage);
-  const startIndex = (page - 1) * itemsPerPage;
-  const endIndex = startIndex + itemsPerPage;
-  const paginatedJobs = filteredJobs.slice(startIndex, endIndex);
-
-  // Calculate KPIs
-  const totalJobs = allJobs.length;
-  const activeJobs = allJobs.filter((j: any) => j.status === 'active').length;
-  const totalApplications = allJobs.reduce((sum: number, j: any) => sum + (j.applicationCount || 0), 0);
+  // Calculate KPIs from all jobs (not just current page)
+  const totalJobs = allJobsForStats.length;
+  const activeJobs = allJobsForStats.filter((j: any) => j.status === 'active').length;
+  const totalApplications = allJobsForStats.reduce((sum: number, j: any) => sum + (j.applicationCount || 0), 0);
 
   const handleDelete = (jobId: string, jobTitle: string) => {
     if (confirm(`Are you sure you want to delete "${jobTitle}"? This action cannot be undone.`)) {
@@ -341,7 +327,7 @@ export default function AdminJobsPage() {
             {totalPages > 1 && (
               <div className="flex items-center justify-between px-4 py-3 border-t border-border bg-slate-50/50 dark:bg-gray-700/30">
                 <div className="text-sm text-muted-foreground">
-                  Showing {startIndex + 1}–{Math.min(endIndex, totalItems)} of {totalItems} jobs
+                  Showing page {page} of {totalPages} ({pagination.total || 0} total jobs)
                 </div>
                 <div className="flex items-center gap-2">
                   <button

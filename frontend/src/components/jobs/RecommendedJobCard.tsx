@@ -4,7 +4,8 @@ import { useQuery } from '@tanstack/react-query';
 import { 
   MapPin, 
   Briefcase, 
-  DollarSign, 
+  DollarSign,
+  Banknote,
   Calendar, 
   BookOpen, 
   ExternalLink, 
@@ -143,7 +144,11 @@ export default function RecommendedJobCard({ job }: JobCardProps) {
           </div>
           {(salaryMin !== null || salaryMax !== null) && (
             <div className="flex items-center gap-1">
-              <DollarSign className="h-4 w-4" />
+              {currency === 'USD' ? (
+                <DollarSign className="h-4 w-4" />
+              ) : (
+                <Banknote className="h-4 w-4" />
+              )}
               <span>
                 {salaryMin !== null ? formatSalary(salaryMin) : ''}{salaryMin !== null && salaryMax !== null ? ' - ' : ''}{salaryMax !== null ? formatSalary(salaryMax) : ''}
               </span>

@@ -3,13 +3,25 @@ import api from '@/lib/api';
 import LoadingSpinner from '@/components/ui/LoadingSpinner';
 import { Search, Briefcase, MapPin, User as UserIcon, Mail, X, GraduationCap, Calendar, Award } from 'lucide-react';
 import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 
 export default function CandidatesPage() {
-  const [searchTerm, setSearchTerm] = useState('');
+  const [searchParams, setSearchParams] = useSearchParams();
+  
+  // Initialize state from URL params
+  const [searchTerm, setSearchTerm] = useState(searchParams.get('search') || '');
   const [skillsFilter, setSkillsFilter] = useState('');
   const [locationFilter, setLocationFilter] = useState('');
   const [selectedCandidate, setSelectedCandidate] = useState<any>(null);
+
+  // Update URL when search term changes
+  useEffect(() => {
+    if (searchTerm) {
+      setSearchParams({ search: searchTerm });
+    } else {
+      setSearchParams({});
+    }
+  }, [searchTerm, setSearchParams]);
 
   // Handle Escape key to close modal
   useEffect(() => {
@@ -110,7 +122,7 @@ export default function CandidatesPage() {
                 key={candidate._id}
                 className="card p-6 hover:shadow-lg transition hover:border-primary relative"
               >
-                <div className="flex items-start justify-between gap-4 mb-4">
+                <div className="flex items-start gap-4 mb-4">
                   <div className="flex items-start gap-4 flex-1 min-w-0">
                     <div className="relative w-16 h-16 rounded-full overflow-hidden flex-shrink-0 bg-gray-200 flex items-center justify-center">
                       {candidate.profileImage ? (
@@ -144,9 +156,9 @@ export default function CandidatesPage() {
 
                   {/* Match Badge */}
                   {hasMatchScore && (
-                    <div className="flex items-center gap-1 bg-gradient-to-r from-primary to-primary/80 text-white px-3 py-1.5 rounded-full text-xs font-semibold shadow-md flex-shrink-0">
-                      <Award className="h-3.5 w-3.5" />
-                      <span>{candidate.matchScore}% Skill Match</span>
+                    <div className="flex items-center gap-1 bg-gradient-to-r from-primary to-primary/80 text-white px-3 py-1.5 rounded-full text-xs font-semibold shadow-md shrink-0">
+                      <Award className="h-3.5 w-3.5 shrink-0" />
+                      <span className="whitespace-nowrap">{candidate.matchScore}%</span>
                     </div>
                   )}
                 </div>

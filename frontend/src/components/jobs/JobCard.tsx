@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { MapPin, Clock, Bookmark, BookmarkCheck, DollarSign, Building2 } from 'lucide-react';
+import { MapPin, Clock, Bookmark, BookmarkCheck, DollarSign, Banknote, Building2 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { cn, formatSalary, timeAgo, getStatusColor } from '@/lib/utils';
 import MatchScoreRing from '@/components/ui/MatchScoreRing';
@@ -73,7 +73,11 @@ export default function JobCard({ job, compact = false }: JobCardProps) {
           </span>
           {job.salary?.isVisible && job.salary?.min && (
             <span className="flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400 font-medium">
-              <DollarSign className="w-3.5 h-3.5" />
+              {job.salary.currency === 'USD' ? (
+                <DollarSign className="w-3.5 h-3.5" />
+              ) : (
+                <Banknote className="w-3.5 h-3.5" />
+              )}
               {formatSalary(job.salary.min, job.salary.max, job.salary.currency, job.salary.period)}
             </span>
           )}
