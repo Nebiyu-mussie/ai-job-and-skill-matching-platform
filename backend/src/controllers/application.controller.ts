@@ -286,7 +286,12 @@ export const withdrawApplication = async (req: AuthRequest, res: Response, next:
     });
     await application.save();
 
-    await Job.findByIdAndUpdate(application.job, { $inc: { applicationCount: -1 } });
+    // Decrement applicationCount but ensure it doesn't go below 0
+    const job = await Job.findById(application.job);
+    if (job && job.applicationCount > 0) {
+      job.applicationCount -= 1;
+      await job.save();
+    }
 
     ApiResponse.success(res, null, 'Application withdrawn');
   } catch (error) {

@@ -24,10 +24,18 @@ export default function DashboardHeader() {
     if (trimmedQuery) {
       // Navigate based on user role
       if (user?.role === 'employer') {
-        navigate(`/employer/candidates?search=${encodeURIComponent(trimmedQuery)}`);
+        // Force navigation even if already on /employer/candidates
+        const targetPath = `/employer/candidates?search=${encodeURIComponent(trimmedQuery)}`;
+        if (location.pathname === '/employer/candidates') {
+          // Already on the page, just update URL to trigger useSearchParams change
+          navigate(targetPath, { replace: true });
+        } else {
+          navigate(targetPath);
+        }
       } else {
         navigate(`/dashboard/search?search=${encodeURIComponent(trimmedQuery)}`);
       }
+      setSearchQuery(''); // Clear search input after submitting
     }
   };
 

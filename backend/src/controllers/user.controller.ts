@@ -226,11 +226,14 @@ export const searchCandidates = async (req: AuthRequest, res: Response, next: Ne
     const filter: any = { role: 'jobseeker', isBanned: { $ne: true } };
 
     if (search) {
+      // Escape special regex characters for safe searching
+      const escapedSearch = (search as string).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       filter.$or = [
-        { firstName: { $regex: search, $options: 'i' } },
-        { lastName: { $regex: search, $options: 'i' } },
-        { headline: { $regex: search, $options: 'i' } },
-        { bio: { $regex: search, $options: 'i' } },
+        { firstName: { $regex: escapedSearch, $options: 'i' } },
+        { lastName: { $regex: escapedSearch, $options: 'i' } },
+        { headline: { $regex: escapedSearch, $options: 'i' } },
+        { bio: { $regex: escapedSearch, $options: 'i' } },
+        { 'skills.name': { $regex: escapedSearch, $options: 'i' } },
       ];
     }
 
