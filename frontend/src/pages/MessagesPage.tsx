@@ -7,6 +7,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import toast from 'react-hot-toast';
 import { cn } from '@/lib/utils';
 import { format, isToday, isYesterday, formatDistanceToNow } from 'date-fns';
+import { useAuthStore } from '@/store/authStore';
 
 interface Participant {
   _id: string;
@@ -46,6 +47,7 @@ export default function MessagesPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
+  const { user } = useAuthStore();
 
   // Fetch conversations
   const { data: conversationsData, isLoading: loadingConversations } = useQuery({
@@ -134,7 +136,10 @@ export default function MessagesPage() {
   }
 
   return (
-    <div className="h-[calc(100vh-5rem)] flex bg-background">
+    <div className={cn(
+      "h-[calc(100vh-5rem)] flex bg-background",
+      user?.role === 'employer' && "pt-6"
+    )}>
       {/* Left Pane - Conversation List */}
       <div
         className={cn(

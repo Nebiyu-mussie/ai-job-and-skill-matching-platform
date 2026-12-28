@@ -41,7 +41,7 @@ export default function EmployerDashboard() {
   });
 
   // Fetch employer profile for verification status
-  const { data: employerProfile } = useQuery({
+  const { data: employerProfile, isLoading: profileLoading } = useQuery({
     queryKey: ['employer-profile'],
     queryFn: async () => {
       const response = await api.get('/employers/profile');
@@ -212,7 +212,7 @@ export default function EmployerDashboard() {
         <div className="flex-1">
           <p className="font-semibold text-amber-900 dark:text-amber-100">Pending Verification</p>
           <p className="text-sm text-amber-700 dark:text-amber-300 mt-1">
-            Your company profile is currently pending admin verification. You can post job vacancies and review matched candidates while your profile is being reviewed.
+            Your company profile is under review. You can post up to 2 jobs while pending verification.
           </p>
         </div>
       </div>
@@ -224,7 +224,7 @@ export default function EmployerDashboard() {
       <h1 className="text-3xl font-bold">Employer Dashboard</h1>
 
       {/* Verification Status Banner */}
-      {employerProfile && renderVerificationBanner()}
+      {!profileLoading && employerProfile && renderVerificationBanner()}
 
       <div className="grid md:grid-cols-4 gap-6">
         {statCards.map((stat, idx) => (

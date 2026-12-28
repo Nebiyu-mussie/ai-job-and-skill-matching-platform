@@ -22,8 +22,12 @@ export default function DashboardHeader() {
   const handleSearch = () => {
     const trimmedQuery = searchQuery.trim();
     if (trimmedQuery) {
-      // Navigate to dashboard search page with search query
-      navigate(`/dashboard/search?search=${encodeURIComponent(trimmedQuery)}`);
+      // Navigate based on user role
+      if (user?.role === 'employer') {
+        navigate(`/employer/candidates?search=${encodeURIComponent(trimmedQuery)}`);
+      } else {
+        navigate(`/dashboard/search?search=${encodeURIComponent(trimmedQuery)}`);
+      }
     }
   };
 

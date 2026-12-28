@@ -103,50 +103,52 @@ export default function CandidatesPage() {
           {candidates.map((candidate: any) => {
             const totalExperience = candidate.experience?.length || 0;
             const totalEducation = candidate.education?.length || 0;
-            const hasMatchScore = candidate.matchScore && candidate.matchScore > 0;
+            const hasMatchScore = (candidate.matchScore ?? 0) > 0;
             
             return (
               <div
                 key={candidate._id}
                 className="card p-6 hover:shadow-lg transition hover:border-primary relative"
               >
-                {/* Match Badge */}
-                {hasMatchScore && (
-                  <div className="absolute top-4 right-4 flex items-center gap-1 bg-gradient-to-r from-primary to-primary/80 text-white px-3 py-1.5 rounded-full text-xs font-semibold shadow-md">
-                    <Award className="h-3.5 w-3.5" />
-                    <span>{candidate.matchScore}% Match</span>
+                <div className="flex items-start justify-between gap-4 mb-4">
+                  <div className="flex items-start gap-4 flex-1 min-w-0">
+                    <div className="relative w-16 h-16 rounded-full overflow-hidden flex-shrink-0 bg-gray-200 flex items-center justify-center">
+                      {candidate.profileImage ? (
+                        <img 
+                          src={candidate.profileImage} 
+                          alt="" 
+                          className="w-full h-full object-cover" 
+                        />
+                      ) : (
+                        <span className="text-2xl font-bold text-gray-600">
+                          {candidate.firstName?.[0]}{candidate.lastName?.[0]}
+                        </span>
+                      )}
+                    </div>
+                    
+                    <div className="flex-1 min-w-0">
+                      <h3 className="text-lg font-semibold truncate">
+                        {candidate.firstName} {candidate.lastName}
+                      </h3>
+                      <p className="text-sm text-muted-foreground truncate">
+                        {candidate.headline || 'Job Seeker'}
+                      </p>
+                      {candidate.location?.city && (
+                        <div className="flex items-center gap-1 text-xs text-muted-foreground mt-1">
+                          <MapPin className="h-3 w-3" />
+                          <span>{candidate.location.city}</span>
+                        </div>
+                      )}
+                    </div>
                   </div>
-                )}
 
-                <div className="flex items-start gap-4 mb-4">
-                  <div className="relative w-16 h-16 rounded-full overflow-hidden flex-shrink-0 bg-gray-200 flex items-center justify-center">
-                    {candidate.profileImage ? (
-                      <img 
-                        src={candidate.profileImage} 
-                        alt="" 
-                        className="w-full h-full object-cover" 
-                      />
-                    ) : (
-                      <span className="text-2xl font-bold text-gray-600">
-                        {candidate.firstName?.[0]}{candidate.lastName?.[0]}
-                      </span>
-                    )}
-                  </div>
-                  
-                  <div className="flex-1 min-w-0">
-                    <h3 className="text-lg font-semibold truncate">
-                      {candidate.firstName} {candidate.lastName}
-                    </h3>
-                    <p className="text-sm text-muted-foreground truncate">
-                      {candidate.headline || 'Job Seeker'}
-                    </p>
-                    {candidate.location?.city && (
-                      <div className="flex items-center gap-1 text-xs text-muted-foreground mt-1">
-                        <MapPin className="h-3 w-3" />
-                        <span>{candidate.location.city}</span>
-                      </div>
-                    )}
-                  </div>
+                  {/* Match Badge */}
+                  {hasMatchScore && (
+                    <div className="flex items-center gap-1 bg-gradient-to-r from-primary to-primary/80 text-white px-3 py-1.5 rounded-full text-xs font-semibold shadow-md flex-shrink-0">
+                      <Award className="h-3.5 w-3.5" />
+                      <span>{candidate.matchScore}% Skill Match</span>
+                    </div>
+                  )}
                 </div>
 
                 {/* Match Info */}

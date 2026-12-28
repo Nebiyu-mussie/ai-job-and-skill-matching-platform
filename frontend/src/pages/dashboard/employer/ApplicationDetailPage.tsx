@@ -153,21 +153,21 @@ export default function ApplicationDetailPage() {
     return (
       <div className="space-y-6">
         <button
-          onClick={() => navigate('/employer/candidates')}
+          onClick={() => navigate('/employer/applications')}
           className="flex items-center gap-2 text-muted-foreground hover:text-foreground transition"
         >
           <ArrowLeft className="h-5 w-5" />
-          Back to Candidates
+          Back to Applications
         </button>
         <div className="flex flex-col items-center justify-center min-h-[60vh] border rounded-lg p-8">
           <XCircle className="h-16 w-16 text-red-500 mb-4" />
           <h2 className="text-2xl font-bold mb-2">Application Not Found</h2>
           <p className="text-muted-foreground mb-6">This application may have been removed or doesn't exist.</p>
           <button
-            onClick={() => navigate('/employer/candidates')}
+            onClick={() => navigate('/employer/applications')}
             className="bg-primary text-white px-6 py-2 rounded-lg hover:bg-primary/90"
           >
-            Back to Candidates
+            Back to Applications
           </button>
         </div>
       </div>
@@ -196,8 +196,8 @@ export default function ApplicationDetailPage() {
   };
 
   const getMatchScoreColor = (score: number) => {
-    if (score >= 80) return 'text-emerald-600 bg-emerald-50 dark:bg-emerald-900/20 dark:text-emerald-400';
-    if (score >= 60) return 'text-amber-600 bg-amber-50 dark:bg-amber-900/20 dark:text-amber-400';
+    if (score >= 70) return 'text-emerald-600 bg-emerald-50 dark:bg-emerald-900/20 dark:text-emerald-400';
+    if (score >= 40) return 'text-amber-600 bg-amber-50 dark:bg-amber-900/20 dark:text-amber-400';
     return 'text-gray-600 bg-gray-50 dark:bg-gray-800 dark:text-gray-400';
   };
 
@@ -254,11 +254,11 @@ export default function ApplicationDetailPage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <button
-          onClick={() => navigate('/employer/candidates')}
+          onClick={() => navigate('/employer/applications')}
           className="flex items-center gap-2 text-muted-foreground hover:text-foreground transition"
         >
           <ArrowLeft className="h-5 w-5" />
-          Back to Candidates
+          Back to Applications
         </button>
         
         <button
@@ -375,15 +375,15 @@ export default function ApplicationDetailPage() {
               <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
                 <div 
                   className={`h-full transition-all ${
-                    application.matchScore >= 80 ? 'bg-emerald-500' :
-                    application.matchScore >= 60 ? 'bg-amber-500' : 'bg-gray-400'
+                    application.matchScore >= 70 ? 'bg-emerald-500' :
+                    application.matchScore >= 40 ? 'bg-amber-500' : 'bg-gray-400'
                   }`}
                   style={{ width: `${application.matchScore}%` }}
                 />
               </div>
               <p className="text-sm text-muted-foreground mt-2">
-                {application.matchScore >= 80 ? 'Excellent match for this position' :
-                 application.matchScore >= 60 ? 'Good potential match' : 'Moderate match'}
+                {application.matchScore >= 70 ? 'Strong match for this position' :
+                 application.matchScore >= 40 ? 'Moderate match' : 'Low match'}
               </p>
             </div>
           </div>
@@ -397,12 +397,34 @@ export default function ApplicationDetailPage() {
               </h3>
               <div className="space-y-2 text-sm">
                 {typeof application?.matchDetails === 'object' && application.matchDetails ? (
-                  Object.entries(application.matchDetails).map(([key, value]) => (
-                    <div key={key} className="flex justify-between items-center p-2 bg-white dark:bg-gray-800 rounded">
-                      <span className="capitalize">{key.replace(/([A-Z])/g, ' $1').trim()}:</span>
-                      <span className="font-semibold">{String(value)}</span>
-                    </div>
-                  ))
+                  Object.entries(application.matchDetails).map(([key, value]) => {
+                    // Convert camelCase to proper labels
+                    const labelMap: { [key: string]: string } = {
+                      skillMatch: 'Skill Match',
+                      experienceMatch: 'Experience Match',
+                      educationMatch: 'Education Match',
+                      matchedSkills: 'Matched Skills',
+                      overallFit: 'Overall Fit',
+                      cultureFit: 'Culture Fit',
+                      salaryFit: 'Salary Fit',
+                    };
+                    const displayLabel = labelMap[key] || key.replace(/([A-Z])/g, ' $1').trim();
+                    
+                    // Handle empty matchedSkills array
+                    let displayValue = String(value);
+                    if (key === 'matchedSkills' && Array.isArray(value) && value.length === 0) {
+                      displayValue = 'None';
+                    } else if (Array.isArray(value)) {
+                      displayValue = value.join(', ') || 'None';
+                    }
+                    
+                    return (
+                      <div key={key} className="flex justify-between items-center p-2 bg-white dark:bg-gray-800 rounded">
+                        <span className="capitalize">{displayLabel}:</span>
+                        <span className="font-semibold">{displayValue}</span>
+                      </div>
+                    );
+                  })
                 ) : (
                   <p className="text-muted-foreground">{application?.matchDetails}</p>
                 )}

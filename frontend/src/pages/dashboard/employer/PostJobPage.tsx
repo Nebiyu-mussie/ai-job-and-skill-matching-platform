@@ -25,7 +25,7 @@ export default function PostJobPage() {
   });
 
   // Fetch employer profile for quota and verification status
-  const { data: employerProfile } = useQuery({
+  const { data: employerProfile, isLoading: profileLoading } = useQuery({
     queryKey: ['employer-profile'],
     queryFn: async () => {
       const response = await api.get('/employers/profile');
@@ -222,7 +222,7 @@ export default function PostJobPage() {
       <h1 className="text-3xl font-bold mb-6">Post a New Job</h1>
 
       {/* Quota Indicator */}
-      {employerProfile && (
+      {!profileLoading && employerProfile && (
         <div className="mb-6 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4 flex items-center gap-3">
           <Briefcase className="w-5 h-5 text-blue-600 dark:text-blue-400 flex-shrink-0" />
           <p className="text-sm text-blue-900 dark:text-blue-100">
@@ -232,7 +232,7 @@ export default function PostJobPage() {
       )}
 
       {/* Rejection Alert */}
-      {employerProfile?.verificationStatus === 'rejected' && (
+      {!profileLoading && employerProfile?.verificationStatus === 'rejected' && (
         <div className="mb-6 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-4 flex items-start gap-3">
           <AlertCircle className="w-5 h-5 text-red-600 dark:text-red-400 mt-0.5 flex-shrink-0" />
           <div className="flex-1">
