@@ -564,11 +564,9 @@ export default function ProfilePage() {
           <span className="text-sm font-bold text-primary">{user?.profileCompleteness}%</span>
         </div>
         <div className="h-2 bg-muted rounded-full overflow-hidden">
-          <motion.div
-            initial={{ width: 0 }}
-            animate={{ width: `${user?.profileCompleteness || 0}%` }}
-            transition={{ duration: 1, delay: 0.2 }}
-            className="h-full bg-gradient-to-r from-brand-500 to-purple-600 rounded-full"
+          <div
+            className="h-full bg-gradient-to-r from-brand-500 to-purple-600 rounded-full transition-all duration-500"
+            style={{ width: `${Math.min(100, Math.max(0, user?.profileCompleteness ?? 0))}%` }}
           />
         </div>
       </div>

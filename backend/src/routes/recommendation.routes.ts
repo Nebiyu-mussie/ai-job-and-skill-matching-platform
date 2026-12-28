@@ -161,9 +161,21 @@ router.get('/career-paths', authenticate, authorize('jobseeker'), async (_req: a
 // Get course recommendations for specific missing skills (used on job detail page)
 router.post('/courses/for-skills', authenticate, authorize('jobseeker'), async (req: any, res, next): Promise<void> => {
   try {
-    const { missingSkills = [] } = req.body;
+    let { missingSkills = [] } = req.body;
     const user = req.user;
     const userSkills = user.skills?.map((s: any) => s.name) || [];
+
+    // Normalize missingSkills: handle array, comma-separated string, or array of objects
+    if (typeof missingSkills === 'string') {
+      missingSkills = missingSkills.split(',').map((s: string) => s.trim()).filter(Boolean);
+    } else if (Array.isArray(missingSkills)) {
+      // Handle array of objects with name property or plain strings
+      missingSkills = missingSkills.map((s: any) => 
+        typeof s === 'object' && s.name ? s.name : String(s)
+      ).filter(Boolean);
+    } else {
+      missingSkills = [];
+    }
 
     if (!Array.isArray(missingSkills) || missingSkills.length === 0) {
       ApiResponse.success(res, { courses: [] });
@@ -175,6 +187,15 @@ router.post('/courses/for-skills', authenticate, authorize('jobseeker'), async (
       missingSkills.slice(0, 8),
       userSkills
     );
+
+    // Trigger curated fallback if AI service failed or returned empty array
+    if (!courses || courses.length === 0) {
+      // Import the fallback generator from ai.service
+      const { generateFallbackCourseRecommendations } = require('../services/ai.service');
+      const fallbackCourses = generateFallbackCourseRecommendations(missingSkills.slice(0, 8));
+      ApiResponse.success(res, { courses: fallbackCourses });
+      return;
+    }
 
     ApiResponse.success(res, { courses });
   } catch (error) { 

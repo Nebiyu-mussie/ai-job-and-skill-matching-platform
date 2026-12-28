@@ -82,14 +82,31 @@ export const getJobs = async (req: AuthRequest, res: Response, next: NextFunctio
     const filter: any = { status };
 
     // Exclude jobs with past application deadlines
-    filter.$or = [
+    const deadlineFilter = [
       { applicationDeadline: { $exists: false } },
       { applicationDeadline: null },
       { applicationDeadline: { $gte: new Date() } }
     ];
 
     if (search) {
-      filter.$text = { $search: search as string };
+      // Escape regex special characters
+      const escapedSearch = (search as string).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const searchRegex = new RegExp(escapedSearch, 'i');
+      
+      // Combine deadline filter with search using $and
+      filter.$and = [
+        { $or: deadlineFilter },
+        {
+          $or: [
+            { title: searchRegex },
+            { description: searchRegex },
+            { 'requiredSkills.name': searchRegex }
+          ]
+        }
+      ];
+    } else {
+      // Apply deadline filter normally if no search
+      filter.$or = deadlineFilter;
     }
     if (category) filter.category = category;
     if (jobType) filter.jobType = { $in: (jobType as string).split(',') };
@@ -104,9 +121,7 @@ export const getJobs = async (req: AuthRequest, res: Response, next: NextFunctio
       filter['requiredSkills.name'] = { $in: skillList.map((s) => new RegExp(s, 'i')) };
     }
 
-    const sortOptions: any = search
-      ? { score: { $meta: 'textScore' }, isFeatured: -1, createdAt: -1 }
-      : { isFeatured: -1, createdAt: -1 };
+    const sortOptions: any = { isFeatured: -1, createdAt: -1 };
 
     const [jobs, total] = await Promise.all([
       Job.find(filter)

@@ -808,7 +808,7 @@ const CURATED_COURSES: Record<string, CourseRecommendation[]> = {
 /**
  * Generate fallback course recommendations when AI service is unavailable
  */
-function generateFallbackCourseRecommendations(missingSkills: string[]): CourseRecommendation[] {
+export function generateFallbackCourseRecommendations(missingSkills: string[]): CourseRecommendation[] {
   const recommendations: CourseRecommendation[] = [];
   
   // Try to match skills with curated courses first
