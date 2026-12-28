@@ -719,10 +719,6 @@ export default function BlogPage() {
 
               {/* Modal Content */}
               <div className="overflow-y-auto max-h-[calc(90vh-80px)] px-6 py-8">
-                <h1 className="text-3xl font-bold text-foreground mb-4">
-                  {selectedArticle.title}
-                </h1>
-                
                 <div className="flex items-center gap-4 text-sm text-muted-foreground mb-8 pb-6 border-b border-border">
                   <div className="flex items-center gap-2">
                     <User className="w-4 h-4" />
@@ -753,10 +749,34 @@ export default function BlogPage() {
                       return <p key={index} className="font-bold mt-4 mb-2">{paragraph.replace(/\*\*/g, '')}</p>;
                     }
                     if (paragraph.trim().startsWith('- ')) {
-                      return <li key={index} className="ml-4 mb-2">{paragraph.replace('- ', '')}</li>;
+                      // Handle inline bold within list items
+                      const content = paragraph.replace('- ', '');
+                      const parts = content.split(/(\*\*.*?\*\*)/g);
+                      return (
+                        <li key={index} className="ml-4 mb-2">
+                          {parts.map((part, i) => 
+                            part.startsWith('**') && part.endsWith('**') 
+                              ? <strong key={i}>{part.replace(/\*\*/g, '')}</strong>
+                              : part
+                          )}
+                        </li>
+                      );
                     }
                     if (paragraph.trim() === '') {
                       return <br key={index} />;
+                    }
+                    // Handle inline bold in paragraphs
+                    if (paragraph.includes('**')) {
+                      const parts = paragraph.split(/(\*\*.*?\*\*)/g);
+                      return (
+                        <p key={index} className="mb-4 leading-relaxed">
+                          {parts.map((part, i) => 
+                            part.startsWith('**') && part.endsWith('**')
+                              ? <strong key={i}>{part.replace(/\*\*/g, '')}</strong>
+                              : part
+                          )}
+                        </p>
+                      );
                     }
                     return <p key={index} className="mb-4 leading-relaxed">{paragraph}</p>;
                   })}

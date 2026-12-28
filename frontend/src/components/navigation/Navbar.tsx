@@ -163,7 +163,7 @@ export default function Navbar() {
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: 'auto' }}
               exit={{ opacity: 0, height: 0 }}
-              className="lg:hidden overflow-hidden border-t border-border"
+              className="lg:hidden overflow-hidden border-t border-border bg-white dark:bg-gray-900 shadow-lg"
             >
               <div className="py-4 space-y-1">
                 {navLinks.map((link) => (

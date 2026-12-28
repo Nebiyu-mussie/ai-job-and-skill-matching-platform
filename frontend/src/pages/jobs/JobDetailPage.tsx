@@ -1,6 +1,6 @@
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { MapPin, Clock, DollarSign, Users, Bookmark, BookmarkCheck, ArrowLeft, Building2, CheckCircle2, ExternalLink, MessageSquare } from 'lucide-react';
+import { MapPin, Clock, DollarSign, Users, Bookmark, BookmarkCheck, ArrowLeft, Building2, CheckCircle2, ExternalLink, MessageSquare, Banknote } from 'lucide-react';
 import { useJob, useBookmarkJob, useUnbookmarkJob } from '@/hooks/useJobs';
 import { JobCardSkeleton } from '@/components/ui/SkeletonCard';
 import MatchScoreRing from '@/components/ui/MatchScoreRing';
@@ -76,9 +76,15 @@ export default function JobDetailPage() {
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <h1 className="text-xl font-bold text-foreground leading-tight">{job.title}</h1>
-                      <Link to={`/companies/${employer.slug}`} className="text-primary hover:underline text-sm mt-0.5 inline-block">
-                        {employer.companyName}
-                      </Link>
+                      {employer.slug ? (
+                        <Link to={`/companies/${employer.slug}`} className="text-primary hover:underline text-sm mt-0.5 inline-block">
+                          {employer.companyName}
+                        </Link>
+                      ) : (
+                        <span className="text-sm mt-0.5 inline-block text-muted-foreground">
+                          {employer.companyName || 'Company'}
+                        </span>
+                      )}
                     </div>
                     {job.matchScore > 0 && <MatchScoreRing score={job.matchScore} size="md" />}
                   </div>
@@ -92,7 +98,13 @@ export default function JobDetailPage() {
                     </span>
                     {job.salary?.isVisible && job.salary?.min && (
                       <span className="flex items-center gap-1.5 text-sm text-emerald-600 dark:text-emerald-400 font-medium">
-                        <DollarSign className="w-4 h-4" />
+                        {job.salary.currency === 'USD' ? (
+                          <DollarSign className="w-4 h-4" />
+                        ) : job.salary.currency === 'ETB' ? (
+                          <Banknote className="w-4 h-4" />
+                        ) : (
+                          <span className="text-xs">{job.salary.currency}</span>
+                        )}
                         {formatSalary(job.salary.min, job.salary.max, job.salary.currency, job.salary.period)}
                       </span>
                     )}
@@ -169,8 +181,9 @@ export default function JobDetailPage() {
 
           {/* Sidebar */}
           <div className="space-y-4">
-            {/* Apply card */}
-            <motion.div initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} className="card p-5 space-y-3">
+            {/* Apply card - only show if there are visible actions */}
+            {(user?.role === 'jobseeker' || !user || job.externalApplicationUrl || job.hasApplied || isExpired) && (
+              <motion.div initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} className="card p-5 space-y-3">
               {isExpired ? (
                 <div className="text-center py-3 border-2 border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-900/20 rounded-lg">
                   <p className="font-semibold text-red-600 dark:text-red-400 text-sm">Application Closed</p>
@@ -237,6 +250,7 @@ export default function JobDetailPage() {
                 </>
               )}
             </motion.div>
+            )}
 
             {/* Job details */}
             <div className="card p-5">
@@ -271,13 +285,15 @@ export default function JobDetailPage() {
 
             {/* Company card */}
             <div className="card p-5">
-              <h3 className="font-semibold text-foreground text-sm mb-4">About {employer.companyName}</h3>
+              <h3 className="font-semibold text-foreground text-sm mb-4">About {employer.companyName || 'Company'}</h3>
               <p className="text-xs text-muted-foreground leading-relaxed line-clamp-4">
                 {employer.description || 'No description available.'}
               </p>
-              <Link to={`/companies/${employer.slug}`} className="text-xs text-primary hover:underline mt-3 inline-block">
-                View company profile →
-              </Link>
+              {employer.slug && (
+                <Link to={`/companies/${employer.slug}`} className="text-xs text-primary hover:underline mt-3 inline-block">
+                  View company profile →
+                </Link>
+              )}
             </div>
           </div>
         </div>

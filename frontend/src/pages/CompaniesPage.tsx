@@ -110,7 +110,7 @@ export default function CompaniesPage() {
                           <h3 className="text-lg font-semibold text-foreground truncate group-hover:text-brand-500 transition-colors">
                             {employer.companyName}
                           </h3>
-                          {employer.isVerified && (
+                          {(employer.isVerified === true || (employer as any).verificationStatus === 'verified') && (
                             <span title="Verified Company">
                               <CheckCircle className="w-5 h-5 text-blue-500 flex-shrink-0" />
                             </span>
