@@ -15,21 +15,24 @@ export default function CandidatesPage() {
   const [selectedCandidate, setSelectedCandidate] = useState<any>(null);
 
   // Sync searchParams changes back to state (when navigating with ?search=...)
+  // Only update if the URL param actually changed to avoid loops
   useEffect(() => {
     const urlSearch = searchParams.get('search') || '';
     if (urlSearch !== searchTerm) {
       setSearchTerm(urlSearch);
     }
-  }, [searchParams]);
+  }, [searchParams]); // Intentionally exclude searchTerm to prevent loop
 
   // Update URL when search term changes
+  // Use a separate effect to avoid infinite loops
   useEffect(() => {
-    if (searchTerm) {
+    const currentUrlSearch = searchParams.get('search') || '';
+    if (searchTerm && searchTerm !== currentUrlSearch) {
       setSearchParams({ search: searchTerm });
-    } else {
+    } else if (!searchTerm && currentUrlSearch) {
       setSearchParams({});
     }
-  }, [searchTerm, setSearchParams]);
+  }, [searchTerm]); // Intentionally exclude setSearchParams and searchParams
 
   // Handle Escape key to close modal
   useEffect(() => {
@@ -65,8 +68,12 @@ export default function CandidatesPage() {
     },
   });
 
-  // Extract candidates array with fallback
-  const candidates = data?.data || [];
+  // Extract candidates array with defensive checks
+  const rawCandidates = data?.data;
+  const candidates = Array.isArray(rawCandidates) ? rawCandidates : [];
+  
+  // Safe access to pagination data
+  const totalCandidates = data?.pagination?.total ?? 0;
 
   if (isLoading) return <LoadingSpinner fullScreen />;
 
@@ -75,7 +82,7 @@ export default function CandidatesPage() {
       <div>
         <h1 className="text-3xl font-bold">Talent Pool</h1>
         <p className="text-muted-foreground mt-1">
-          Search and connect with {data?.pagination?.total || 0} qualified candidate{data?.pagination?.total !== 1 ? 's' : ''} in Ethiopia
+          Search and connect with {totalCandidates} qualified candidate{totalCandidates !== 1 ? 's' : ''} in Ethiopia
         </p>
       </div>
 
@@ -121,9 +128,26 @@ export default function CandidatesPage() {
       ) : (
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
           {candidates.map((candidate: any) => {
-            const totalExperience = candidate.experience?.length || 0;
-            const totalEducation = candidate.education?.length || 0;
+            // Defensive null checks for all fields
+            if (!candidate || !candidate._id) return null;
+            
+            const firstName = candidate.firstName || '';
+            const lastName = candidate.lastName || '';
+            const headline = candidate.headline || 'Job Seeker';
+            const bio = candidate.bio || '';
+            const profileImage = candidate.profileImage || '';
+            
+            // Safe array access with fallbacks
+            const experience = Array.isArray(candidate.experience) ? candidate.experience : [];
+            const education = Array.isArray(candidate.education) ? candidate.education : [];
+            const skills = Array.isArray(candidate.skills) ? candidate.skills : [];
+            
+            const totalExperience = experience.length;
+            const totalEducation = education.length;
             const hasMatchScore = (candidate.matchScore ?? 0) > 0;
+            
+            // Safe location access
+            const city = candidate.location?.city || '';
             
             return (
               <div
@@ -132,30 +156,30 @@ export default function CandidatesPage() {
               >
                 <div className="flex items-start gap-4 mb-4">
                   <div className="relative w-16 h-16 rounded-full overflow-hidden flex-shrink-0 bg-gray-200 flex items-center justify-center">
-                    {candidate.profileImage ? (
+                    {profileImage ? (
                       <img 
-                        src={candidate.profileImage} 
-                        alt="" 
+                        src={profileImage} 
+                        alt={`${firstName} ${lastName}`} 
                         className="w-full h-full object-cover" 
                       />
                     ) : (
                       <span className="text-2xl font-bold text-gray-600">
-                        {candidate.firstName?.[0]}{candidate.lastName?.[0]}
+                        {firstName?.[0] || '?'}{lastName?.[0] || ''}
                       </span>
                     )}
                   </div>
                   
                   <div className="flex-1 min-w-0">
                     <h3 className="text-lg font-semibold">
-                      {candidate.firstName} {candidate.lastName}
+                      {firstName} {lastName}
                     </h3>
                     <p className="text-sm text-muted-foreground truncate">
-                      {candidate.headline || 'Job Seeker'}
+                      {headline}
                     </p>
-                    {candidate.location?.city && (
+                    {city && (
                       <div className="flex items-center gap-1 text-xs text-muted-foreground mt-1">
                         <MapPin className="h-3 w-3" />
-                        <span>{candidate.location.city}</span>
+                        <span>{city}</span>
                       </div>
                     )}
                     {/* Match Badge - moved below location */}
@@ -174,7 +198,7 @@ export default function CandidatesPage() {
                     <p className="text-xs text-muted-foreground">
                       <span className="font-semibold text-primary">Best match:</span> {candidate.matchedJobTitle}
                     </p>
-                    {candidate.matchedSkillCount > 0 && (
+                    {(candidate.matchedSkillCount ?? 0) > 0 && (
                       <p className="text-xs text-muted-foreground mt-0.5">
                         {candidate.matchedSkillCount} required skill{candidate.matchedSkillCount !== 1 ? 's' : ''} matched
                       </p>
@@ -182,9 +206,9 @@ export default function CandidatesPage() {
                   </div>
                 )}
                 
-                {candidate.bio && (
+                {bio && (
                   <p className="text-sm text-muted-foreground mb-3 line-clamp-2">
-                    {candidate.bio}
+                    {bio}
                   </p>
                 )}
                 
@@ -196,22 +220,28 @@ export default function CandidatesPage() {
                     <strong>{totalEducation}</strong> degree{totalEducation !== 1 ? 's' : ''}
                   </span>
                   <span>
-                    <strong>{candidate.skills?.length || 0}</strong> skill{candidate.skills?.length !== 1 ? 's' : ''}
+                    <strong>{skills.length}</strong> skill{skills.length !== 1 ? 's' : ''}
                   </span>
                 </div>
                 
                 <div className="flex flex-wrap gap-1 mb-4">
-                  {candidate.skills?.slice(0, 5).map((skill: any, idx: number) => (
-                    <span 
-                      key={idx} 
-                      className="text-xs bg-secondary px-2 py-1 rounded"
-                    >
-                      {skill.name}
-                    </span>
-                  ))}
-                  {candidate.skills?.length > 5 && (
+                  {skills.slice(0, 5).map((skill: any, idx: number) => {
+                    // Handle both string and object format for skills
+                    const skillName = typeof skill === 'string' ? skill : (skill?.name || '');
+                    if (!skillName) return null;
+                    
+                    return (
+                      <span 
+                        key={idx} 
+                        className="text-xs bg-secondary px-2 py-1 rounded"
+                      >
+                        {skillName}
+                      </span>
+                    );
+                  })}
+                  {skills.length > 5 && (
                     <span className="text-xs text-muted-foreground px-2 py-1">
-                      +{candidate.skills.length - 5}
+                      +{skills.length - 5}
                     </span>
                   )}
                 </div>
@@ -254,18 +284,18 @@ export default function CandidatesPage() {
                   {selectedCandidate.profileImage ? (
                     <img 
                       src={selectedCandidate.profileImage} 
-                      alt="" 
+                      alt={`${selectedCandidate.firstName || ''} ${selectedCandidate.lastName || ''}`}
                       className="w-full h-full object-cover" 
                     />
                   ) : (
                     <span className="text-3xl font-bold text-gray-600">
-                      {selectedCandidate.firstName?.[0]}{selectedCandidate.lastName?.[0]}
+                      {selectedCandidate.firstName?.[0] || '?'}{selectedCandidate.lastName?.[0] || ''}
                     </span>
                   )}
                 </div>
                 <div className="flex-1 min-w-0">
                   <h2 className="text-2xl font-bold">
-                    {selectedCandidate.firstName} {selectedCandidate.lastName}
+                    {selectedCandidate.firstName || ''} {selectedCandidate.lastName || ''}
                   </h2>
                   <p className="text-muted-foreground">
                     {selectedCandidate.headline || 'Job Seeker'}
@@ -297,86 +327,108 @@ export default function CandidatesPage() {
               )}
 
               {/* Skills */}
-              {selectedCandidate.skills && selectedCandidate.skills.length > 0 && (
+              {Array.isArray(selectedCandidate.skills) && selectedCandidate.skills.length > 0 && (
                 <div>
                   <h3 className="font-semibold text-lg mb-3">Skills</h3>
                   <div className="flex flex-wrap gap-2">
-                    {selectedCandidate.skills.map((skill: any, idx: number) => (
-                      <span 
-                        key={idx} 
-                        className="bg-primary/10 text-primary px-3 py-1.5 rounded-full text-sm font-medium"
-                      >
-                        {skill.name}
-                      </span>
-                    ))}
+                    {selectedCandidate.skills.map((skill: any, idx: number) => {
+                      // Handle both string and object format
+                      const skillName = typeof skill === 'string' ? skill : (skill?.name || '');
+                      if (!skillName) return null;
+                      
+                      return (
+                        <span 
+                          key={idx} 
+                          className="bg-primary/10 text-primary px-3 py-1.5 rounded-full text-sm font-medium"
+                        >
+                          {skillName}
+                        </span>
+                      );
+                    })}
                   </div>
                 </div>
               )}
 
               {/* Work Experience */}
-              {selectedCandidate.experience && selectedCandidate.experience.length > 0 && (
+              {Array.isArray(selectedCandidate.experience) && selectedCandidate.experience.length > 0 && (
                 <div>
                   <h3 className="font-semibold text-lg mb-3">Work Experience</h3>
                   <div className="space-y-4">
-                    {selectedCandidate.experience.map((exp: any, idx: number) => (
-                      <div key={idx} className="flex gap-3 pb-4 border-b border-border last:border-0">
-                        <div className="flex-shrink-0 w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center">
-                          <Briefcase className="h-5 w-5 text-primary" />
+                    {selectedCandidate.experience.map((exp: any, idx: number) => {
+                      if (!exp) return null;
+                      
+                      const role = exp.role || exp.title || 'Position';
+                      const company = exp.company || 'Company';
+                      const startYear = exp.startDate ? new Date(exp.startDate).getFullYear() : '';
+                      const endYear = exp.endDate ? new Date(exp.endDate).getFullYear() : '';
+                      const duration = exp.duration || '';
+                      
+                      return (
+                        <div key={idx} className="flex gap-3 pb-4 border-b border-border last:border-0">
+                          <div className="flex-shrink-0 w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center">
+                            <Briefcase className="h-5 w-5 text-primary" />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <h4 className="font-semibold">{role}</h4>
+                            <p className="text-muted-foreground">{company}</p>
+                            {(startYear || duration) && (
+                              <div className="flex items-center gap-1 text-sm text-muted-foreground mt-1">
+                                <Calendar className="h-3 w-3" />
+                                <span>
+                                  {startYear && `${startYear}`}
+                                  {startYear && endYear && ` - ${endYear}`}
+                                  {duration && ` ${duration}`}
+                                </span>
+                              </div>
+                            )}
+                            {exp.description && (
+                              <p className="text-sm text-muted-foreground mt-2 whitespace-pre-wrap">
+                                {exp.description}
+                              </p>
+                            )}
+                          </div>
                         </div>
-                        <div className="flex-1 min-w-0">
-                          <h4 className="font-semibold">{exp.role || exp.title || 'Position'}</h4>
-                          <p className="text-muted-foreground">{exp.company || 'Company'}</p>
-                          {(exp.startDate || exp.duration) && (
-                            <div className="flex items-center gap-1 text-sm text-muted-foreground mt-1">
-                              <Calendar className="h-3 w-3" />
-                              <span>
-                                {exp.startDate ? new Date(exp.startDate).getFullYear() : ''}{' '}
-                                {exp.endDate ? `- ${new Date(exp.endDate).getFullYear()}` : ''}
-                                {exp.duration ? exp.duration : ''}
-                              </span>
-                            </div>
-                          )}
-                          {exp.description && (
-                            <p className="text-sm text-muted-foreground mt-2 whitespace-pre-wrap">
-                              {exp.description}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               )}
 
               {/* Education */}
-              {selectedCandidate.education && selectedCandidate.education.length > 0 && (
+              {Array.isArray(selectedCandidate.education) && selectedCandidate.education.length > 0 && (
                 <div>
                   <h3 className="font-semibold text-lg mb-3">Education</h3>
                   <div className="space-y-4">
-                    {selectedCandidate.education.map((edu: any, idx: number) => (
-                      <div key={idx} className="flex gap-3 pb-4 border-b border-border last:border-0">
-                        <div className="flex-shrink-0 w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center">
-                          <GraduationCap className="h-5 w-5 text-primary" />
+                    {selectedCandidate.education.map((edu: any, idx: number) => {
+                      if (!edu) return null;
+                      
+                      const degree = edu.degree || 'Degree';
+                      const institution = edu.institution || edu.school || 'Institution';
+                      const year = edu.year || (edu.graduationDate ? new Date(edu.graduationDate).getFullYear() : '');
+                      
+                      return (
+                        <div key={idx} className="flex gap-3 pb-4 border-b border-border last:border-0">
+                          <div className="flex-shrink-0 w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center">
+                            <GraduationCap className="h-5 w-5 text-primary" />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <h4 className="font-semibold">{degree}</h4>
+                            <p className="text-muted-foreground">{institution}</p>
+                            {year && (
+                              <div className="flex items-center gap-1 text-sm text-muted-foreground mt-1">
+                                <Calendar className="h-3 w-3" />
+                                <span>{year}</span>
+                              </div>
+                            )}
+                            {edu.description && (
+                              <p className="text-sm text-muted-foreground mt-2 whitespace-pre-wrap">
+                                {edu.description}
+                              </p>
+                            )}
+                          </div>
                         </div>
-                        <div className="flex-1 min-w-0">
-                          <h4 className="font-semibold">{edu.degree || 'Degree'}</h4>
-                          <p className="text-muted-foreground">{edu.institution || edu.school || 'Institution'}</p>
-                          {(edu.year || edu.graduationDate) && (
-                            <div className="flex items-center gap-1 text-sm text-muted-foreground mt-1">
-                              <Calendar className="h-3 w-3" />
-                              <span>
-                                {edu.year || (edu.graduationDate ? new Date(edu.graduationDate).getFullYear() : '')}
-                              </span>
-                            </div>
-                          )}
-                          {edu.description && (
-                            <p className="text-sm text-muted-foreground mt-2 whitespace-pre-wrap">
-                              {edu.description}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               )}
@@ -385,7 +437,7 @@ export default function CandidatesPage() {
             {/* Modal Footer */}
             <div className="sticky bottom-0 bg-white dark:bg-gray-800 border-t border-border p-6 flex gap-3">
               <Link
-                to={`/employer/messages?userId=${selectedCandidate._id}`}
+                to={`/employer/messages?userId=${selectedCandidate._id || ''}`}
                 className="btn-primary flex-1 flex items-center justify-center gap-2"
               >
                 <Mail className="h-4 w-4" />
