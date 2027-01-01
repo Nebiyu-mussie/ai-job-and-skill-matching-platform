@@ -44,6 +44,7 @@ const MatchesPage = lazy(() => import('@/pages/dashboard/jobseeker/MatchesPage')
 const SkillGapPage = lazy(() => import('@/pages/dashboard/jobseeker/SkillGapPage'));
 const RecommendationsPage = lazy(() => import('@/pages/dashboard/jobseeker/RecommendationsPage'));
 const DashboardJobSearch = lazy(() => import('@/pages/dashboard/jobseeker/DashboardJobSearch'));
+const JobSeekerSettingsPage = lazy(() => import('@/pages/dashboard/jobseeker/SettingsPage'));
 
 const EmployerDashboard = lazy(() => import('@/pages/dashboard/employer/DashboardPage'));
 const PostJobPage = lazy(() => import('@/pages/dashboard/employer/PostJobPage'));
@@ -119,6 +120,7 @@ export default function App() {
             <Route path="/dashboard/recommendations" element={<SuspenseWrap><RecommendationsPage /></SuspenseWrap>} />
             <Route path="/dashboard/messages" element={<SuspenseWrap><MessagesPage /></SuspenseWrap>} />
             <Route path="/dashboard/notifications" element={<SuspenseWrap><NotificationsPage /></SuspenseWrap>} />
+            <Route path="/dashboard/settings" element={<SuspenseWrap><JobSeekerSettingsPage /></SuspenseWrap>} />
           </Route>
 
           <Route element={<AuthGuard><RoleGuard roles={['employer']}><DashboardLayout /></RoleGuard></AuthGuard>}>
