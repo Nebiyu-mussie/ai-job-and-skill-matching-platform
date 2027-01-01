@@ -183,3 +183,33 @@ export const getAllEmployers = async (req: Request, res: Response, next: NextFun
     next(error);
   }
 };
+
+export const deleteEmployerProfile = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    if (!req.user) throw ApiError.unauthorized();
+
+    const employer = await Employer.findOne({ user: req.user._id });
+    if (!employer) throw ApiError.notFound('Employer profile not found');
+
+    // Delete company logo from cloudinary if exists
+    if (employer.logoPublicId) {
+      await deleteFromCloudinary(employer.logoPublicId);
+    }
+
+    // Delete all jobs posted by this employer
+    await Job.deleteMany({ employer: employer._id });
+
+    // Delete all applications to this employer's jobs
+    await Application.deleteMany({ employer: employer._id });
+
+    // Delete employer profile
+    await Employer.findByIdAndDelete(employer._id);
+
+    // Delete associated user account
+    await User.findByIdAndDelete(req.user._id);
+
+    ApiResponse.success(res, null, 'Employer profile and account deleted successfully');
+  } catch (error) {
+    next(error);
+  }
+};

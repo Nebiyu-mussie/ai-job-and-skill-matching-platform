@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useSearchParams } from 'react-router-dom';
 import api from '@/lib/api';
 import LoadingSpinner from '@/components/ui/LoadingSpinner';
 import { MessageSquare, Send, ArrowLeft, User, Building2, Search } from 'lucide-react';
@@ -45,6 +46,7 @@ export default function MessagesPage() {
   const [selectedConversationId, setSelectedConversationId] = useState<string | null>(null);
   const [messageText, setMessageText] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+  const [searchParams] = useSearchParams();
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
   const { user } = useAuthStore();
@@ -96,12 +98,23 @@ export default function MessagesPage() {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
-  // Select first conversation on load
+  // Select first conversation on load or userId from URL
   useEffect(() => {
-    if (conversations.length > 0 && !selectedConversationId) {
+    const userIdParam = searchParams.get('userId');
+    
+    if (userIdParam && conversations.length > 0) {
+      // Find conversation with matching participant ID
+      const targetConversation = conversations.find(
+        (conv) => conv.participant._id === userIdParam
+      );
+      if (targetConversation) {
+        setSelectedConversationId(targetConversation._id);
+      }
+    } else if (conversations.length > 0 && !selectedConversationId) {
+      // Default to first conversation if no userId param
       setSelectedConversationId(conversations[0]._id);
     }
-  }, [conversations, selectedConversationId]);
+  }, [conversations, selectedConversationId, searchParams]);
 
   const handleSendMessage = (e: React.FormEvent) => {
     e.preventDefault();

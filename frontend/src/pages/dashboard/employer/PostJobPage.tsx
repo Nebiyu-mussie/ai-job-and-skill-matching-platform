@@ -461,8 +461,7 @@ export default function PostJobPage() {
             type="submit"
             disabled={
               postJobMutation.isPending || 
-              employerProfile?.verificationStatus === 'rejected' ||
-              (employerProfile && employerProfile.activeJobCount >= employerProfile.jobPostLimit)
+              employerProfile?.verificationStatus === 'rejected'
             }
             className="flex-1 bg-primary text-white py-3 rounded-lg hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed font-medium"
           >

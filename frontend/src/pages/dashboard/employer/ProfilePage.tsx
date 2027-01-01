@@ -1,19 +1,24 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import api from '@/lib/api';
+import { useAuthStore } from '@/store/authStore';
 import LoadingSpinner from '@/components/ui/LoadingSpinner';
 import { Pencil } from 'lucide-react';
 
 export default function EmployerProfilePage() {
+  const { user } = useAuthStore();
+
   const { data, isLoading } = useQuery({
     queryKey: ['employer-profile'],
     queryFn: async () => {
       const response = await api.get('/employers/profile');
       return response.data.data;
     },
+    enabled: !!user, // Wait for auth to be hydrated
   });
 
-  if (isLoading) {
+  // Show loading while auth is hydrating or while fetching profile
+  if (!user || isLoading) {
     return <LoadingSpinner fullScreen />;
   }
 
