@@ -83,6 +83,10 @@ export interface IUser extends Document {
     remotePreference: 'remote' | 'onsite' | 'hybrid' | 'flexible';
     availableFrom?: Date;
   };
+  preferences?: {
+    emailNotifications: boolean;
+    jobAlerts: boolean;
+  };
   profileCompleteness: number;
   // Employer ref
   employer?: mongoose.Types.ObjectId;
@@ -274,6 +278,10 @@ const UserSchema = new Schema<IUser>(
         default: 'flexible',
       },
       availableFrom: Date,
+    },
+    preferences: {
+      emailNotifications: { type: Boolean, default: true },
+      jobAlerts: { type: Boolean, default: true },
     },
     profileCompleteness: { type: Number, default: 0, min: 0, max: 100 },
     employer: { type: Schema.Types.ObjectId, ref: 'Employer' },

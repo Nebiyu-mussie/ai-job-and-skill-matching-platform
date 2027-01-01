@@ -34,7 +34,7 @@ export const updateProfile = async (req: AuthRequest, res: Response, next: NextF
     const allowedFields = [
       'firstName', 'lastName', 'phone', 'location', 'headline', 'bio',
       'skills', 'experience', 'education', 'certifications', 'languages',
-      'portfolio', 'linkedIn', 'github', 'jobPreferences',
+      'portfolio', 'linkedIn', 'github', 'jobPreferences', 'preferences',
     ];
 
     const updates: any = {};

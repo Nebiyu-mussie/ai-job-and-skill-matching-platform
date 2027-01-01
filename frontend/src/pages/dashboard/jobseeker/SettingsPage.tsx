@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
 import { useAuth } from '@/hooks/useAuth';
 import { useAuthStore } from '@/store/authStore';
@@ -60,6 +60,42 @@ export default function JobSeekerSettingsPage() {
 // Account Tab Component
 function AccountTab() {
   const { user } = useAuthStore();
+  const queryClient = useQueryClient();
+
+  // Fetch user preferences
+  const { data: userData, isLoading } = useQuery({
+    queryKey: ['user-profile'],
+    queryFn: async () => {
+      const response = await api.get('/users/profile');
+      return response.data.data.user;
+    },
+  });
+
+  // Mutation to update preferences
+  const updatePreferencesMutation = useMutation({
+    mutationFn: async (preferences: { emailNotifications?: boolean; jobAlerts?: boolean }) => {
+      const response = await api.put('/users/profile', { preferences });
+      return response.data;
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['user-profile'] });
+      toast.success('Preferences updated successfully');
+    },
+    onError: (error: any) => {
+      const errorData = error.response?.data;
+      toast.error(errorData?.message || 'Failed to update preferences');
+    },
+  });
+
+  const handleToggle = (field: 'emailNotifications' | 'jobAlerts', currentValue: boolean) => {
+    const newValue = !currentValue;
+    updatePreferencesMutation.mutate({
+      [field]: newValue,
+    });
+  };
+
+  const emailNotifications = userData?.preferences?.emailNotifications ?? true;
+  const jobAlerts = userData?.preferences?.jobAlerts ?? true;
 
   return (
     <div className="space-y-6">
@@ -115,33 +151,45 @@ function AccountTab() {
       <div className="bg-card border border-border rounded-lg p-6 space-y-4">
         <h3 className="text-xl font-semibold">Preferences</h3>
         
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="font-medium">Email Notifications</p>
-              <p className="text-sm text-muted-foreground">Receive email updates about job matches and applications</p>
+        {isLoading ? (
+          <p className="text-sm text-muted-foreground">Loading preferences...</p>
+        ) : (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="font-medium">Email Notifications</p>
+                <p className="text-sm text-muted-foreground">Receive email updates about job matches and applications</p>
+              </div>
+              <label className="relative inline-flex items-center cursor-pointer">
+                <input
+                  type="checkbox"
+                  className="sr-only peer"
+                  checked={emailNotifications}
+                  onChange={() => handleToggle('emailNotifications', emailNotifications)}
+                  disabled={updatePreferencesMutation.isPending}
+                />
+                <div className="w-11 h-6 bg-muted peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-primary rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+              </label>
             </div>
-            <label className="relative inline-flex items-center cursor-pointer">
-              <input type="checkbox" className="sr-only peer" defaultChecked />
-              <div className="w-11 h-6 bg-muted peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-primary rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
-            </label>
-          </div>
 
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="font-medium">Job Alerts</p>
-              <p className="text-sm text-muted-foreground">Get notified when new jobs match your profile</p>
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="font-medium">Job Alerts</p>
+                <p className="text-sm text-muted-foreground">Get notified when new jobs match your profile</p>
+              </div>
+              <label className="relative inline-flex items-center cursor-pointer">
+                <input
+                  type="checkbox"
+                  className="sr-only peer"
+                  checked={jobAlerts}
+                  onChange={() => handleToggle('jobAlerts', jobAlerts)}
+                  disabled={updatePreferencesMutation.isPending}
+                />
+                <div className="w-11 h-6 bg-muted peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-primary rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+              </label>
             </div>
-            <label className="relative inline-flex items-center cursor-pointer">
-              <input type="checkbox" className="sr-only peer" defaultChecked />
-              <div className="w-11 h-6 bg-muted peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-primary rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
-            </label>
           </div>
-        </div>
-
-        <p className="text-xs text-muted-foreground pt-2">
-          Note: Notification preferences are currently display-only. Full implementation coming soon.
-        </p>
+        )}
       </div>
     </div>
   );
