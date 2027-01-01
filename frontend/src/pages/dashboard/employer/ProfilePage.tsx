@@ -3,32 +3,71 @@ import { Link } from 'react-router-dom';
 import api from '@/lib/api';
 import { useAuthStore } from '@/store/authStore';
 import LoadingSpinner from '@/components/ui/LoadingSpinner';
-import { Pencil } from 'lucide-react';
+import { Pencil, Building2 } from 'lucide-react';
 
 export default function EmployerProfilePage() {
-  const { user } = useAuthStore();
+  const { user, hasHydrated } = useAuthStore();
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isFetching } = useQuery({
     queryKey: ['employer-profile'],
     queryFn: async () => {
       const response = await api.get('/employers/profile');
       return response.data.data;
     },
-    enabled: !!user, // Wait for auth to be hydrated
+    enabled: !!user && hasHydrated, // Wait for auth to be hydrated
+    retry: 1, // Only retry once to avoid long loading on 404
   });
 
-  // Show loading while auth is hydrating or while fetching profile
-  if (!user || isLoading) {
-    return <LoadingSpinner fullScreen />;
+  // Show loading skeleton while:
+  // 1. Auth hasn't hydrated yet
+  // 2. Query is loading for the first time
+  // 3. Query is fetching (refetch or initial fetch)
+  if (!hasHydrated || isLoading || isFetching) {
+    return (
+      <div className="max-w-4xl mx-auto space-y-6">
+        <div className="flex items-center justify-between">
+          <div className="h-9 w-64 bg-muted animate-pulse rounded" />
+          <div className="h-10 w-32 bg-muted animate-pulse rounded-lg" />
+        </div>
+
+        <div className="border rounded-lg p-6 space-y-6">
+          <div className="h-6 w-48 bg-muted animate-pulse rounded" />
+          <div className="space-y-6">
+            {[1, 2, 3, 4, 5].map((i) => (
+              <div key={i}>
+                <div className="h-4 w-32 bg-muted animate-pulse rounded mb-2" />
+                <div className="h-6 w-full bg-muted animate-pulse rounded" />
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="border rounded-lg p-6">
+          <div className="h-6 w-32 bg-muted animate-pulse rounded mb-4" />
+          <div className="space-y-3">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="h-5 w-full bg-muted animate-pulse rounded" />
+            ))}
+          </div>
+        </div>
+      </div>
+    );
   }
 
-  // Extract employer data from response
+  // Extract employer data from response - only show error if settled and no data
   const employer = data?.employer;
 
-  if (!employer) {
+  // Only show "No employer profile found" if query has settled (not loading/fetching) and we have no data
+  if (!employer && !isLoading && !isFetching) {
     return (
       <div className="max-w-4xl mx-auto p-6">
-        <p className="text-muted-foreground">No employer profile found.</p>
+        <div className="border rounded-lg p-8 text-center">
+          <Building2 className="w-16 h-16 text-muted-foreground mx-auto mb-4" />
+          <p className="text-muted-foreground text-lg">No employer profile found.</p>
+          <p className="text-sm text-muted-foreground mt-2">
+            Please complete your company profile to get started.
+          </p>
+        </div>
       </div>
     );
   }

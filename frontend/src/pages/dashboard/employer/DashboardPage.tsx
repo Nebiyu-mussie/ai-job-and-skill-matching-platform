@@ -8,7 +8,7 @@ import { useAuthStore } from '@/store/authStore';
 
 export default function EmployerDashboard() {
   const navigate = useNavigate();
-  const { logout } = useAuthStore();
+  const { logout, hasHydrated } = useAuthStore();
   
   const { data: stats, isLoading, isError, error } = useQuery({
     queryKey: ['employer-stats'],
@@ -177,6 +177,16 @@ export default function EmployerDashboard() {
 
   // Render verification status banner
   const renderVerificationBanner = () => {
+    // Don't render banner while profile is still loading or auth hasn't hydrated yet
+    if (profileLoading || !hasHydrated) {
+      return null;
+    }
+
+    // Don't render if no employer profile exists yet
+    if (!employerProfile) {
+      return null;
+    }
+
     if (verificationStatus === 'verified') {
       return (
         <div className="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg p-4 flex items-start gap-3">
@@ -223,8 +233,8 @@ export default function EmployerDashboard() {
     <div className="space-y-8">
       <h1 className="text-3xl font-bold">Employer Dashboard</h1>
 
-      {/* Verification Status Banner */}
-      {!profileLoading && employerProfile && renderVerificationBanner()}
+      {/* Verification Status Banner - Only shown after profile loads */}
+      {renderVerificationBanner()}
 
       <div className="grid md:grid-cols-4 gap-6">
         {statCards.map((stat, idx) => (
